@@ -205,6 +205,10 @@ textarea:focus {
   background: var(--accent-soft);
   color: var(--accent);
 }
+.badge--neutral {
+  background: var(--border);
+  color: var(--muted);
+}
 .badge--onboarding {
   background: var(--warn-soft);
   color: var(--warn-text);

@@ -3,11 +3,13 @@ import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { ClientsService } from '../core/clients.service';
-import { Client, GOAL_LABELS, STATUS_LABELS } from '../core/models';
+import { Client, GOAL_LABELS, STATUS_LABELS, WEEKDAYS } from '../core/models';
+import { CheckInHistory } from './check-in-history';
+import { IntakePanel } from './intake-panel';
 
 @Component({
   selector: 'app-client-detail',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, IntakePanel, CheckInHistory],
   template: `
     <p><a routerLink="/clients">&larr; All clients</a></p>
 
@@ -16,6 +18,12 @@ import { Client, GOAL_LABELS, STATUS_LABELS } from '../core/models';
     }
 
     @if (client(); as c) {
+      @if (c.deletion_requested) {
+        <div class="alert alert--error" role="alert">
+          <strong>{{ c.name }} asked for their data to be deleted.</strong>
+          Use "Delete permanently" at the bottom of this page to remove everything, including photos.
+        </div>
+      }
       <div class="page-header">
         <div>
           <h1>{{ c.name }}</h1>
@@ -44,10 +52,14 @@ import { Client, GOAL_LABELS, STATUS_LABELS } from '../core/models';
           <div><dt>Goal</dt><dd>{{ goalLabels[c.goal] }}</dd></div>
           <div><dt>Start date</dt><dd>{{ (c.start_date | date: 'mediumDate') || '—' }}</dd></div>
           <div><dt>Time zone</dt><dd>{{ c.timezone || 'Same as yours (' + auth.coach()?.timezone + ')' }}</dd></div>
+          <div><dt>Check-in day</dt><dd>{{ c.check_in_day !== null ? weekdays[c.check_in_day] : 'Not set' }}</dd></div>
         </dl>
         <h2>Coach notes</h2>
         <p class="notes">{{ c.notes || 'No notes yet.' }}</p>
       </div>
+
+      <app-intake-panel [client]="c" />
+      <app-check-in-history [client]="c" />
 
       <section class="card danger-zone">
         <h2>Delete client</h2>
@@ -103,6 +115,7 @@ export class ClientDetail implements OnInit {
   readonly id = input.required<string>();
   readonly goalLabels = GOAL_LABELS;
   readonly statusLabels = STATUS_LABELS;
+  readonly weekdays = WEEKDAYS;
 
   readonly client = signal<Client | null>(null);
   readonly busy = signal(false);

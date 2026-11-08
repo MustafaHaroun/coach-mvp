@@ -1,8 +1,6 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Weekly check-ins: requests, reminders and missed check-ins. Idempotent, so running often is safe.
+Schedule::command('checkins:run')->everyFifteenMinutes()->withoutOverlapping();

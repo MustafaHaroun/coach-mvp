@@ -2,8 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\CheckIn;
 use App\Models\Client;
 use App\Models\Coach;
+use App\Models\DeletionRequest;
+use App\Models\IntakeResponse;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -45,12 +49,80 @@ class DataIsolationTest extends TestCase
             'archive' => ['POST', '/api/clients/{id}/archive'],
             'unarchive' => ['POST', '/api/clients/{id}/unarchive'],
             'delete' => ['DELETE', '/api/clients/{id}'],
+            'send intake link' => ['POST', '/api/clients/{id}/intake-link'],
+            'intake' => ['GET', '/api/clients/{id}/intake'],
+            'check-in history' => ['GET', '/api/clients/{id}/check-ins'],
+            'send check-in now' => ['POST', '/api/clients/{id}/check-ins'],
         ];
+    }
+
+    /** Endpoints that take some other coach-owned id. {id} is replaced in the test. */
+    public static function otherRoutes(): array
+    {
+        return [
+            'check-in show' => ['checkIn', 'GET', '/api/check-ins/{id}'],
+            'check-in review' => ['checkIn', 'POST', '/api/check-ins/{id}/review'],
+            'check-in resend' => ['checkIn', 'POST', '/api/check-ins/{id}/resend'],
+            'approve intake' => ['intake', 'POST', '/api/clients/{client}/intake/{id}/approve'],
+            'dismiss deletion request' => ['deletionRequest', 'POST', '/api/deletion-requests/{id}/dismiss'],
+        ];
+    }
+
+    #[DataProvider('otherRoutes')]
+    public function test_another_coach_gets_not_found_for_other_owned_records(string $kind, string $method, string $uri): void
+    {
+        Mail::fake();
+        $records = [
+            'checkIn' => CheckIn::factory()->for($this->alicesClient)->submitted()->create(),
+            'intake' => IntakeResponse::forceCreate([
+                'coach_id' => $this->alice->id, 'client_id' => $this->alicesClient->id,
+                'answers' => [], 'weight_kg' => 80, 'suggestion' => ['calories' => 2000],
+                'consent_version' => 'x', 'consented_at' => now(),
+            ]),
+            'deletionRequest' => DeletionRequest::forceCreate([
+                'coach_id' => $this->alice->id, 'client_id' => $this->alicesClient->id,
+            ]),
+        ];
+        $bobsClient = Client::factory()->for($this->bob)->create();
+
+        $url = str_replace(
+            ['{id}', '{client}'],
+            [(string) $records[$kind]->id, (string) $bobsClient->id],
+            $uri,
+        );
+
+        $this->actingAs($this->bob)
+            ->json($method, $url, ['reply' => 'x', 'calories' => 1, 'protein_g' => 1, 'carbs_g' => 1, 'fat_g' => 1])
+            ->assertNotFound();
+
+        Mail::assertNothingQueued();
+        $this->assertNull(CheckIn::withoutGlobalScopes()->find($records['checkIn']->id)->reviewed_at);
+        $this->assertNull(IntakeResponse::withoutGlobalScopes()->find($records['intake']->id)->approved_at);
+        $this->assertNull(DeletionRequest::withoutGlobalScopes()->find($records['deletionRequest']->id)->dismissed_at);
+    }
+
+    public function test_inbox_and_deletion_requests_only_show_own_records(): void
+    {
+        CheckIn::factory()->for($this->alicesClient)->submitted()->create();
+        DeletionRequest::forceCreate(['coach_id' => $this->alice->id, 'client_id' => $this->alicesClient->id]);
+
+        $this->actingAs($this->bob)->getJson('/api/check-ins')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($this->bob)->getJson('/api/check-ins?status=reviewed')->assertJsonCount(0, 'data');
+        $this->actingAs($this->bob)->getJson('/api/deletion-requests')->assertJsonCount(0, 'data');
+    }
+
+    public function test_coaching_settings_are_per_coach(): void
+    {
+        $this->alice->update(['reminder_offsets_hours' => [6]]);
+
+        $this->actingAs($this->bob)->getJson('/api/settings/coaching')
+            ->assertJsonPath('data.reminder_offsets_hours', [24, 72]);
     }
 
     #[DataProvider('clientRoutes')]
     public function test_another_coach_gets_not_found(string $method, string $uri): void
     {
+        Mail::fake();
         $payload = [
             'name' => 'Hijacked',
             'email' => 'hijack@example.com',
@@ -63,6 +135,8 @@ class DataIsolationTest extends TestCase
             ->assertDontSee('Alice Private Client')
             ->assertDontSee('secret note');
 
+        Mail::assertNothingQueued();
+
         // Nothing changed.
         $fresh = Client::withoutGlobalScopes()->find($this->alicesClient->id);
         $this->assertNotNull($fresh);
@@ -73,6 +147,7 @@ class DataIsolationTest extends TestCase
     #[DataProvider('clientRoutes')]
     public function test_the_owner_can_use_the_same_routes(string $method, string $uri): void
     {
+        Mail::fake();
         $this->actingAs($this->alice)
             ->json($method, str_replace('{id}', (string) $this->alicesClient->id, $uri), [
                 'name' => 'Renamed',

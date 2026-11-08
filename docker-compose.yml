@@ -26,6 +26,8 @@ x-php: &php
   environment:
     DB_HOST: db
     MAIL_HOST: mailpit
+    # Inside Docker the API talks to storage at http://s3:8333. Signed photo URLs for
+    # the browser use http://localhost:8333 instead (AWS_BROWSER_ENDPOINT in api/.env).
     AWS_ENDPOINT: http://s3:8333
 
 services:

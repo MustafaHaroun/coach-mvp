@@ -10,6 +10,7 @@ import {
   GOAL_LABELS,
   STATUS_LABELS,
   TIME_ZONES,
+  WEEKDAYS,
 } from '../core/models';
 
 /** Used for both "Add client" (/clients/new) and "Edit client" (/clients/:id/edit). */
@@ -68,6 +69,16 @@ import {
             </label>
           }
           <label class="field">
+            <span>Weekly check-in day</span>
+            <select formControlName="check_in_day">
+              <option value="">No weekly check-ins</option>
+              @for (day of weekdays; track $index) {
+                <option [value]="$index">{{ day }}</option>
+              }
+            </select>
+            <small class="muted">Active clients get a check-in link by email at 8:00 their time.</small>
+          </label>
+          <label class="field">
             <span>Time zone <em>(leave empty to use yours)</em></span>
             <select formControlName="timezone">
               <option value="">Same as mine</option>
@@ -113,6 +124,7 @@ export class ClientForm implements OnInit {
   readonly goalLabels = GOAL_LABELS;
   readonly statusLabels = STATUS_LABELS;
   readonly timeZones = TIME_ZONES;
+  readonly weekdays = WEEKDAYS;
 
   readonly form = inject(NonNullableFormBuilder).group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
@@ -122,6 +134,7 @@ export class ClientForm implements OnInit {
     start_date: [new Date().toISOString().slice(0, 10)],
     status: ['onboarding' as ClientStatus],
     timezone: [''],
+    check_in_day: [''],
     notes: [''],
   });
 
@@ -144,6 +157,7 @@ export class ClientForm implements OnInit {
           start_date: client.start_date ?? '',
           status: client.status,
           timezone: client.timezone ?? '',
+          check_in_day: client.check_in_day === null ? '' : String(client.check_in_day),
           notes: client.notes ?? '',
         });
         this.loading.set(false);
@@ -166,6 +180,7 @@ export class ClientForm implements OnInit {
       goal: v.goal,
       start_date: v.start_date || null,
       timezone: v.timezone || null,
+      check_in_day: v.check_in_day === '' ? null : +v.check_in_day,
       notes: v.notes || null,
       ...(this.isEdit() ? { status: v.status } : {}),
     };

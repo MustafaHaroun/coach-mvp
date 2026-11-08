@@ -28,6 +28,10 @@ return [
     |
     */
 
+    // Disk used to make signed (temporary) URLs for the browser. Defaults to the main
+    // disk; set FILESYSTEM_SIGNING_DISK=s3-browser locally (see .env.example).
+    'signing_disk' => env('FILESYSTEM_SIGNING_DISK', env('FILESYSTEM_DISK', 'local')),
+
     'disks' => [
 
         'local' => [
@@ -47,6 +51,8 @@ return [
             'report' => false,
         ],
 
+        // Private storage for photos, imports and reports. 'throw' => true: a failed
+        // upload must be an error, never a silent "false" that loses a client's photo.
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
@@ -56,7 +62,23 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
+        // Same bucket, but signed URLs are made for the address the *browser* uses.
+        // Only needed locally, where the API reaches storage at http://s3:8333 inside
+        // Docker while the browser reaches it at http://localhost:8333. Signing needs
+        // no network access, so this disk never connects anywhere.
+        's3-browser' => [
+            'driver' => 's3',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION'),
+            'bucket' => env('AWS_BUCKET'),
+            'endpoint' => env('AWS_BROWSER_ENDPOINT', env('AWS_ENDPOINT')),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'throw' => true,
             'report' => false,
         ],
 

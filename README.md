@@ -23,6 +23,7 @@ docker compose exec api php artisan migrate --seed
 | http://localhost:4200        | Coach app                               |
 | http://localhost:4201/c/     | Client pages                            |
 | http://localhost:8025        | Mailpit (every email sent locally)      |
+| http://localhost:8333        | Local private storage (SeaweedFS)       |
 
 Demo login (from the seeder): `demo@example.test` / `password`. A second coach (`other@example.test` / `password`) has their own clients, so you can check that one coach can't see another coach's clients.
 
@@ -39,8 +40,18 @@ docker compose run --rm coach npx ng test --watch=false
 ```
 
 Tests that must exist and stay green:
-- `api/tests/Feature/DataIsolationTest.php`: one coach can never read or change another coach's data. **Add every new client-scoped endpoint to `clientRoutes()`.**
-- Billing, link-token security and reminder scheduling tests are added in later phases.
+- `api/tests/Feature/DataIsolationTest.php`: one coach can never read or change another coach's data. **Add every new coach endpoint to `clientRoutes()` or `otherRoutes()`.**
+- `api/tests/Feature/ClientLinkSecurityTest.php`: client link tokens (hash-only storage, expiry, revocation, one purpose, rate limiting).
+- `api/tests/Feature/CheckInSchedulingTest.php`: weekly check-in requests, reminders and missed check-ins, across time zones.
+- Billing tests are added in phase 5.
+
+## Client links and weekly check-ins
+
+- Clients open `/c/l/<token>`. The token is 256 random bits, and only its SHA-256 hash is stored. Each link is for one client and one purpose (intake or check-in), and it expires. Sending a fresh link cancels the old one.
+- `php artisan checkins:run` runs every 15 minutes (the `scheduler` container does this). On each active client's check-in day, at 08:00 in the client's time zone, it creates the check-in and emails a link. If the client hasn't answered, it sends reminders at the coach's offsets (default: 24 h and 72 h later). A check-in nobody answers is marked missed after a week. The command is safe to run any number of times.
+- To try it locally, set a client's check-in day to today, then run `docker compose exec api php artisan checkins:run` and open the email in Mailpit.
+- **Check-in form builder** (Settings → Check-in form): each coach picks the fields clients fill in. They can switch built-in fields on or off (weight is always on), reorder them, or add their own number, 1–10, yes/no, choice and text questions. The form is defined in [`app/Support/CheckInForm.php`](api/app/Support/CheckInForm.php). Each check-in stores a copy of the form it was sent with, so editing the form never changes check-ins already sent. Answers to custom questions are stored encrypted in `check_ins.answers`.
+- Photos are resized on the phone, then decoded and re-encoded on the server, which removes location data. They're stored under `coaches/<id>/clients/<id>/`. The coach app only ever gets 10-minute signed URLs.
 
 ## How data isolation works
 

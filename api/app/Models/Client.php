@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
+use App\Enums\ActivityLevel;
 use App\Enums\ClientGoal;
 use App\Enums\ClientStatus;
+use App\Enums\Sex;
 use App\Models\Concerns\BelongsToCoach;
 use Database\Factories\ClientFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Client extends Model
 {
@@ -25,6 +29,12 @@ class Client extends Model
         'status',
         'notes',
         'timezone',
+        'check_in_day',
+        // Filled from the intake form:
+        'sex',
+        'birth_date',
+        'height_cm',
+        'activity_level',
     ];
 
     protected $attributes = [
@@ -39,7 +49,66 @@ class Client extends Model
             'start_date' => 'date',
             'archived_at' => 'datetime',
             'notes' => 'encrypted',
+            'check_in_day' => 'integer',
+            'sex' => Sex::class,
+            'birth_date' => 'date',
+            'height_cm' => 'decimal:1',
+            'activity_level' => ActivityLevel::class,
+            'consented_at' => 'datetime',
         ];
+    }
+
+    public function checkIns(): HasMany
+    {
+        return $this->hasMany(CheckIn::class);
+    }
+
+    public function links(): HasMany
+    {
+        return $this->hasMany(ClientLink::class);
+    }
+
+    public function intakeResponses(): HasMany
+    {
+        return $this->hasMany(IntakeResponse::class);
+    }
+
+    public function latestIntake(): HasOne
+    {
+        return $this->hasOne(IntakeResponse::class)->latestOfMany();
+    }
+
+    public function targets(): HasMany
+    {
+        return $this->hasMany(Target::class);
+    }
+
+    /** The newest approved target: the numbers the client sees. */
+    public function currentTarget(): HasOne
+    {
+        return $this->hasOne(Target::class)->ofMany(['approved_at' => 'max', 'id' => 'max']);
+    }
+
+    public function photos(): HasMany
+    {
+        return $this->hasMany(Photo::class);
+    }
+
+    public function deletionRequests(): HasMany
+    {
+        return $this->hasMany(DeletionRequest::class);
+    }
+
+    /** The client's own time zone, falling back to the coach's. Load the coach relation first. */
+    public function effectiveTimezone(): string
+    {
+        return $this->timezone ?: $this->coach->timezone;
+    }
+
+    /** First name, for friendly emails and client pages. */
+    public function firstName(): string
+    {
+        return strtok($this->name, ' ') ?: $this->name;
     }
 
     public function scopeNotArchived(Builder $query): void

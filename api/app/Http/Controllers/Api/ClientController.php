@@ -54,6 +54,8 @@ class ClientController extends Controller
     {
         $this->authorize('view', $client);
 
+        $client->loadExists(['deletionRequests as deletion_requested' => fn ($q) => $q->whereNull('dismissed_at')]);
+
         return new ClientResource($client);
     }
 

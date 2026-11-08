@@ -1,14 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiErrors, toApiErrors } from '../core/api-errors';
 import { AuthService } from '../core/auth.service';
 import { Coach, TIME_ZONES, UnitSystem } from '../core/models';
+import { CoachingSettingsForm } from './coaching-settings';
 
 @Component({
   selector: 'app-settings',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, CoachingSettingsForm, RouterLink],
   template: `
     <h1>Settings</h1>
 
@@ -55,6 +57,16 @@ import { Coach, TIME_ZONES, UnitSystem } from '../core/models';
       <button class="btn btn--primary" type="submit" [disabled]="busy()">Save profile</button>
     </form>
 
+ <section class="card section link-card">
+      <div>
+        <h2>Check-in form</h2>
+        <p class="muted">Choose the questions clients answer each week: switch fields on or off, reorder them, or add your own.</p>
+      </div>
+      <a class="btn" routerLink="/settings/check-in-form">Edit check-in form</a>
+    </section>
+
+    <app-coaching-settings />
+
     <form class="card section" [formGroup]="password" (ngSubmit)="savePassword()" novalidate>
       <h2>Change password</h2>
       @if (passwordErrors()?.message; as message) {
@@ -88,6 +100,16 @@ import { Coach, TIME_ZONES, UnitSystem } from '../core/models';
       padding: 24px;
       margin-bottom: 24px;
       max-width: 760px;
+    }
+    .link-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .link-card p {
+      margin: 0;
     }
   `,
 })

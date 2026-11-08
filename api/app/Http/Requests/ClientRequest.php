@@ -41,6 +41,7 @@ class ClientRequest extends FormRequest
             'status' => ['sometimes', Rule::enum(ClientStatus::class)],
             'notes' => ['nullable', 'string', 'max:10000'],
             'timezone' => ['nullable', 'timezone:all_with_bc'],
+            'check_in_day' => ['nullable', 'integer', 'between:0,6'],
         ];
     }
 

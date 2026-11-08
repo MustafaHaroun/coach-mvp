@@ -3,7 +3,7 @@ import { authGuard, guestGuard } from './core/auth.guards';
 
 export const routes: Routes = [
   // "/" goes to the dashboard; authGuard sends logged-out visitors on to /login.
-  { path: '', pathMatch: 'full', redirectTo: 'clients' },
+  { path: '', pathMatch: 'full', redirectTo: 'inbox' },
   {
     path: '',
     canActivate: [guestGuard],
@@ -41,6 +41,18 @@ export const routes: Routes = [
       {
         path: 'clients/:id/edit',
         loadComponent: () => import('./clients/client-form').then((m) => m.ClientForm),
+      },
+      {
+        path: 'inbox',
+        loadComponent: () => import('./inbox/inbox').then((m) => m.Inbox),
+      },
+      {
+        path: 'check-ins/:id',
+        loadComponent: () => import('./inbox/check-in-detail').then((m) => m.CheckInDetail),
+      },
+      {
+        path: 'settings/check-in-form',
+        loadComponent: () => import('./settings/check-in-form-editor').then((m) => m.CheckInFormEditor),
       },
       {
         path: 'settings',

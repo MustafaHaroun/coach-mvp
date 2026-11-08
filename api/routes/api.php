@@ -1,9 +1,16 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CheckInController;
+use App\Http\Controllers\Api\CheckInFormController;
 use App\Http\Controllers\Api\ClientController;
+use App\Http\Controllers\Api\CoachingSettingsController;
+use App\Http\Controllers\Api\DeletionRequestController;
+use App\Http\Controllers\Api\IntakeController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\PublicLinkController;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 /*
 | Coach API. Everything here is served under /api and uses Sanctum
@@ -24,7 +31,45 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('me', [ProfileController::class, 'update']);
     Route::put('me/password', [ProfileController::class, 'updatePassword']);
 
+    Route::get('settings/coaching', [CoachingSettingsController::class, 'show']);
+    Route::put('settings/coaching', [CoachingSettingsController::class, 'update']);
+    Route::get('settings/check-in-form', [CheckInFormController::class, 'show']);
+    Route::put('settings/check-in-form', [CheckInFormController::class, 'update']);
+
     Route::apiResource('clients', ClientController::class);
     Route::post('clients/{client}/archive', [ClientController::class, 'archive']);
     Route::post('clients/{client}/unarchive', [ClientController::class, 'unarchive']);
+
+    Route::post('clients/{client}/intake-link', [IntakeController::class, 'sendLink']);
+    Route::get('clients/{client}/intake', [IntakeController::class, 'show']);
+    Route::post('clients/{client}/intake/{intake}/approve', [IntakeController::class, 'approve']);
+    Route::get('clients/{client}/check-ins', [CheckInController::class, 'forClient']);
+    Route::post('clients/{client}/check-ins', [CheckInController::class, 'sendNow']);
+
+    Route::get('check-ins', [CheckInController::class, 'index']);
+    Route::get('check-ins/{checkIn}', [CheckInController::class, 'show']);
+    Route::post('check-ins/{checkIn}/review', [CheckInController::class, 'review']);
+    Route::post('check-ins/{checkIn}/resend', [CheckInController::class, 'resend']);
+
+    Route::get('deletion-requests', [DeletionRequestController::class, 'index']);
+    Route::post('deletion-requests/{deletionRequest}/dismiss', [DeletionRequestController::class, 'dismiss']);
 });
+
+/*
+| Client pages. No login: the token in the URL is the credential.
+| Stateless on purpose (no session, cookies or CSRF), so a coach who is
+| logged in in the same browser never changes how these behave.
+*/
+Route::prefix('public/links/{token}')
+    ->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)
+    ->middleware('throttle:public')
+    ->group(function () {
+        Route::get('/', [PublicLinkController::class, 'show']);
+
+        Route::middleware('throttle:public-write')->group(function () {
+            Route::post('intake', [PublicLinkController::class, 'submitIntake']);
+            Route::post('check-in/photos', [PublicLinkController::class, 'uploadPhoto']);
+            Route::post('check-in', [PublicLinkController::class, 'submitCheckIn']);
+            Route::post('deletion-request', [PublicLinkController::class, 'requestDeletion']);
+        });
+    });

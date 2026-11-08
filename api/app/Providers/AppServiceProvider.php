@@ -2,11 +2,17 @@
 
 namespace App\Providers;
 
+use App\Models\CheckIn;
+use App\Models\Client;
 use App\Models\Coach;
+use App\Models\DeletionRequest;
+use App\Models\IntakeResponse;
+use App\Policies\CoachOwnedPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -39,6 +45,19 @@ class AppServiceProvider extends ServiceProvider
         ResetPassword::createUrlUsing(
             fn (Coach $coach, string $token) => rtrim(config('app.frontend_url'), '/').'/reset-password/'.$token
         );
+
+        // Ownership checks for everything a coach owns (on top of the BelongsToCoach scope).
+        foreach ([Client::class, CheckIn::class, IntakeResponse::class, DeletionRequest::class] as $model) {
+            Gate::policy($model, CoachOwnedPolicy::class);
+        }
+
+        // Client pages (link token = credential): generous for normal use, tight enough to stop guessing.
+        RateLimiter::for('public', fn (Request $request) => [
+            Limit::perMinute(60)->by($request->ip()),
+        ]);
+        RateLimiter::for('public-write', fn (Request $request) => [
+            Limit::perMinute(20)->by($request->ip().'|'.$request->route('token')),
+        ]);
 
         // Login, signup and password reset: per email+IP, and per IP overall.
         RateLimiter::for('auth', fn (Request $request) => [

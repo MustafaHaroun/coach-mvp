@@ -57,7 +57,7 @@ export class Login {
     try {
       const { email, password, remember } = this.form.getRawValue();
       await this.auth.login(email, password, remember);
-      await this.router.navigate(['/clients']);
+      await this.router.navigate(['/inbox']);
     } catch (err) {
       this.errors.set(toApiErrors(err));
     } finally {
