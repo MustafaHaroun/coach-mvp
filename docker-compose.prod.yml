@@ -1,0 +1,66 @@
+# Production on a single server (any VPS with Docker). See README "Deploying".
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Secrets live in api/.env.production (never committed). Files go to a real
+# private S3-compatible bucket; email goes through Postmark (or any Laravel mailer).
+
+name: coach-prod   # separate from the dev project so images never mix
+
+x-php: &php
+  image: coach-prod-php
+  build:
+    context: .
+    dockerfile: docker/php/Dockerfile
+    target: prod
+  env_file: api/.env.production
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  caddy:
+    build:
+      context: .
+      dockerfile: docker/caddy/Dockerfile
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN, e.g. app.example.com}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - php
+    restart: unless-stopped
+
+  php:
+    <<: *php
+
+  queue:
+    <<: *php
+    command: ["php", "artisan", "queue:work", "--tries=3", "--backoff=30", "--max-time=3600"]
+
+  scheduler:
+    <<: *php
+    command: ["php", "artisan", "schedule:work"]
+
+  db:
+    image: postgres:17-alpine
+    env_file: .env.db.production
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+    # Not published to the internet; only the php containers can reach it.
+
+volumes:
+  caddy_data:
+  caddy_config:
+  pgdata:

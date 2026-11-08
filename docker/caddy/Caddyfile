@@ -1,0 +1,57 @@
+# Production web server. Caddy gets and renews the HTTPS certificate automatically
+# and redirects all HTTP to HTTPS.
+#
+#   /api/*, /sanctum/*, /up  -> Laravel (php-fpm)
+#   /c/*                     -> client pages (Angular, link-based, no login)
+#   everything else          -> coach app (Angular)
+#
+# One origin for everything, so Sanctum cookie auth needs no CORS.
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), microphone=(), payment=()"
+		-Server
+	}
+
+	# Uploads (progress photos, CSV exports) are capped here and validated again in Laravel.
+	request_body {
+		max_size 25MB
+	}
+
+	@laravel path /api/* /sanctum/* /up
+	handle @laravel {
+		root * /var/www/api/public
+		rewrite * /index.php
+		php_fastcgi php:9000
+	}
+
+	# Client links contain a secret token in the path: never send it on as a referrer.
+	handle_path /c/* {
+		header Referrer-Policy "no-referrer"
+		header X-Robots-Tag "noindex, nofollow"
+		root * /srv/client
+		try_files {path} /index.html
+		file_server
+	}
+
+	handle {
+		root * /srv/coach
+		try_files {path} /index.html
+		file_server
+	}
+
+	# index.html must never be cached, so a deploy is picked up right away.
+	@html path / /index.html /c/ /c/index.html
+	header @html Cache-Control "no-cache"
+
+	log {
+		output stdout
+		format json
+	}
+}
