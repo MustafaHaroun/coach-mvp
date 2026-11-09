@@ -19,9 +19,9 @@ import { formatLength, formatWeight } from '../core/units';
     <section class="card section">
       <div class="section__header">
         <h2>Intake</h2>
-        @if (!client().archived_at) {
+        @if (!client().archived_at && !requestedAt()) {
           <button class="btn" type="button" (click)="sendLink()" [disabled]="busy()">
-            {{ intake() ? 'Send a new intake link' : 'Send intake link' }}
+            {{ intake() ? 'Ask to fill it in again' : 'Ask for intake' }}
           </button>
         }
       </div>
@@ -32,19 +32,28 @@ import { formatLength, formatWeight } from '../core/units';
 
       @if (sentUrl(); as url) {
         <div class="alert alert--success link-box" role="status">
-          <p>Intake link emailed to {{ client().email }}. You can also send it by chat:</p>
+          <p>
+            The intake is on {{ firstName() }}'s to-do list, and we emailed them a link to their page
+            ({{ client().email }}). You can also send this link by chat:
+          </p>
           <div class="copy">
-            <input readonly [value]="url" aria-label="Intake link" (focus)="$any($event.target).select()" />
+            <input readonly [value]="url" aria-label="Link to the client's page" (focus)="$any($event.target).select()" />
             <button class="btn" type="button" (click)="copy(url)">{{ copied() ? 'Copied' : 'Copy' }}</button>
           </div>
-          <small>Any earlier intake link no longer works. This one expires in 14 days.</small>
         </div>
+      } @else if (requestedAt()) {
+        <p class="waiting">
+          ⏳ Asked {{ requestedAt() | date: 'd MMM, HH:mm' }}, waiting for {{ firstName() }} to fill it in.
+          It's on their to-do list.
+        </p>
       }
 
       @if (loading()) {
         <p class="muted">Loading…</p>
       } @else if (!intake()) {
-        <p class="muted">No intake yet. Send the link so {{ firstName() }} can fill it in on their phone.</p>
+        @if (!requestedAt()) {
+          <p class="muted">No intake yet. Ask for it and it goes on {{ firstName() }}'s to-do list, with an email to let them know.</p>
+        }
       } @else {
         @let i = intake()!;
         <p class="muted">
@@ -127,6 +136,12 @@ import { formatLength, formatWeight } from '../core/units';
       font-size: 1rem;
       margin: 0 0 8px;
     }
+    .waiting {
+      background: var(--warn-soft);
+      color: var(--warn-text);
+      padding: 10px 14px;
+      border-radius: 8px;
+    }
     .link-box p {
       margin: 0 0 8px;
     }
@@ -184,6 +199,8 @@ export class IntakePanel implements OnInit {
   readonly intake = signal<Intake | null>(null);
   readonly target = signal<Target | null>(null);
   readonly sentUrl = signal<string | null>(null);
+  /** When the coach asked for the intake, while the client hasn't filled it in yet. */
+  readonly requestedAt = signal<string | null>(null);
   readonly copied = signal(false);
   readonly loading = signal(true);
   readonly busy = signal(false);
@@ -218,7 +235,8 @@ export class IntakePanel implements OnInit {
 
   ngOnInit(): void {
     this.service.intake(this.client().id).subscribe({
-      next: ({ intake, current_target }) => {
+      next: ({ requested_at, intake, current_target }) => {
+        this.requestedAt.set(requested_at);
         this.intake.set(intake);
         this.target.set(current_target);
         if (intake && !intake.approved_at) {
@@ -243,12 +261,13 @@ export class IntakePanel implements OnInit {
   }
 
   sendLink(): void {
-    if (this.intake() && !confirm('Send a new intake link? The previous link will stop working.')) return;
+    if (this.intake() && !confirm(`Ask ${this.firstName()} to fill in the intake again? It goes back on their to-do list.`)) return;
     this.busy.set(true);
     this.error.set(null);
     this.service.sendIntakeLink(this.client().id).subscribe({
-      next: ({ url }) => {
+      next: ({ url, intake_requested_at }) => {
         this.sentUrl.set(url);
+        this.requestedAt.set(intake_requested_at);
         this.copied.set(false);
         this.busy.set(false);
       },

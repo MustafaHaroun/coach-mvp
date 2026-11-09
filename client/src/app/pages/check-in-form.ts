@@ -216,7 +216,7 @@ export class CheckInForm implements OnInit {
   v: Values = {};
 
   private get key(): string {
-    return draftKey('check-in', this.token());
+    return draftKey('check-in', this.info().client_key ?? this.token());
   }
 
   ngOnInit(): void {

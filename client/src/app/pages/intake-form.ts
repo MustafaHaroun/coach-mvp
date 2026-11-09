@@ -230,7 +230,7 @@ export class IntakeForm implements OnInit {
   m: IntakeModel = { ...EMPTY };
 
   private get key(): string {
-    return draftKey('intake', this.token());
+    return draftKey('intake', this.info().client_key ?? this.token());
   }
 
   ngOnInit(): void {

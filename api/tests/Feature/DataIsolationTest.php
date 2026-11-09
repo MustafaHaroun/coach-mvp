@@ -53,6 +53,9 @@ class DataIsolationTest extends TestCase
             'intake' => ['GET', '/api/clients/{id}/intake'],
             'check-in history' => ['GET', '/api/clients/{id}/check-ins'],
             'send check-in now' => ['POST', '/api/clients/{id}/check-ins'],
+            'page status' => ['GET', '/api/clients/{id}/page'],
+            'page link' => ['POST', '/api/clients/{id}/page-link'],
+            'revoke links' => ['POST', '/api/clients/{id}/revoke-links'],
         ];
     }
 

@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\CheckInFormController;
 use App\Http\Controllers\Api\ClientController;
+use App\Http\Controllers\Api\ClientPageController;
 use App\Http\Controllers\Api\CoachingSettingsController;
 use App\Http\Controllers\Api\DeletionRequestController;
 use App\Http\Controllers\Api\IntakeController;
@@ -40,6 +41,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('clients/{client}/archive', [ClientController::class, 'archive']);
     Route::post('clients/{client}/unarchive', [ClientController::class, 'unarchive']);
 
+    Route::get('clients/{client}/page', [ClientPageController::class, 'show']);
+    Route::post('clients/{client}/page-link', [ClientPageController::class, 'link']);
+    Route::post('clients/{client}/revoke-links', [ClientPageController::class, 'revoke']);
     Route::post('clients/{client}/intake-link', [IntakeController::class, 'sendLink']);
     Route::get('clients/{client}/intake', [IntakeController::class, 'show']);
     Route::post('clients/{client}/intake/{intake}/approve', [IntakeController::class, 'approve']);
@@ -71,5 +75,7 @@ Route::prefix('public/links/{token}')
             Route::post('check-in/photos', [PublicLinkController::class, 'uploadPhoto']);
             Route::post('check-in', [PublicLinkController::class, 'submitCheckIn']);
             Route::post('deletion-request', [PublicLinkController::class, 'requestDeletion']);
+            Route::post('device-code', [PublicLinkController::class, 'sendDeviceCode']);
+            Route::post('verify-device', [PublicLinkController::class, 'verifyDevice']);
         });
     });

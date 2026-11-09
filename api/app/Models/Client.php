@@ -20,6 +20,8 @@ class Client extends Model
     use BelongsToCoach, HasFactory;
 
     // coach_id is deliberately not fillable: it is set by BelongsToCoach.
+    protected $hidden = ['device_code_hash'];
+
     protected $fillable = [
         'name',
         'email',
@@ -55,6 +57,8 @@ class Client extends Model
             'height_cm' => 'decimal:1',
             'activity_level' => ActivityLevel::class,
             'consented_at' => 'datetime',
+            'intake_requested_at' => 'datetime',
+            'device_code_expires_at' => 'datetime',
         ];
     }
 

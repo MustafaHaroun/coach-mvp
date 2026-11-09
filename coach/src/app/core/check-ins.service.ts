@@ -53,15 +53,35 @@ export class CheckInsService {
     return this.http.post<{ data: CheckIn; schedule: CheckInSchedule }>(`/api/clients/${clientId}/check-ins`, {});
   }
 
-  intake(clientId: number): Observable<{ intake: Intake | null; current_target: Target | null }> {
+  intake(clientId: number): Observable<{ requested_at: string | null; intake: Intake | null; current_target: Target | null }> {
     return this.http
-      .get<{ data: { intake: Intake | null; current_target: Target | null } }>(`/api/clients/${clientId}/intake`)
+      .get<{ data: { requested_at: string | null; intake: Intake | null; current_target: Target | null } }>(
+        `/api/clients/${clientId}/intake`,
+      )
       .pipe(map((r) => r.data));
   }
 
-  sendIntakeLink(clientId: number): Observable<{ url: string; expires_at: string }> {
+  /** Puts the intake on the client's to-do list and emails them their page link. */
+  sendIntakeLink(clientId: number): Observable<{ url: string; intake_requested_at: string }> {
     return this.http
-      .post<{ data: { url: string; expires_at: string } }>(`/api/clients/${clientId}/intake-link`, {})
+      .post<{ data: { url: string; intake_requested_at: string } }>(`/api/clients/${clientId}/intake-link`, {})
+      .pipe(map((r) => r.data));
+  }
+
+  clientPage(clientId: number): Observable<ClientPageStatus> {
+    return this.http.get<{ data: ClientPageStatus }>(`/api/clients/${clientId}/page`).pipe(map((r) => r.data));
+  }
+
+  /** A fresh link to the client's page (earlier links keep working), optionally emailed to them. */
+  clientPageLink(clientId: number, sendEmail: boolean): Observable<ClientPageStatus & { url: string }> {
+    return this.http
+      .post<{ data: ClientPageStatus & { url: string } }>(`/api/clients/${clientId}/page-link`, { send_email: sendEmail })
+      .pipe(map((r) => r.data));
+  }
+
+  revokeClientLinks(clientId: number): Observable<ClientPageStatus> {
+    return this.http
+      .post<{ data: ClientPageStatus }>(`/api/clients/${clientId}/revoke-links`, {})
       .pipe(map((r) => r.data));
   }
 
@@ -102,6 +122,12 @@ export class CheckInsService {
       .put<{ data: CheckInFormResponse }>('/api/settings/check-in-form', { fields })
       .pipe(map((r) => r.data));
   }
+}
+
+export interface ClientPageStatus {
+  active_links: number;
+  last_opened_at: string | null;
+  confirmed_devices: number;
 }
 
 export interface CheckInFormResponse {

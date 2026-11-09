@@ -173,6 +173,7 @@ export interface Target {
 
 export interface CoachingSettings {
   reminder_offsets_hours: number[];
+  require_device_code: boolean;
   formula: {
     activity_factors: Record<string, number>;
     goal_adjustment_percent: Record<ClientGoal, number>;

@@ -32,7 +32,7 @@ import { InvalidLink } from './invalid-link';
           <button class="btn btn--danger" type="button" (click)="send()" [disabled]="busy()">
             {{ busy() ? 'Sending…' : 'Yes, ask to delete my data' }}
           </button>
-          <a class="btn btn--secondary" [routerLink]="['/l', token()]">Go back</a>
+          <a class="btn btn--secondary" [routerLink]="back() ?? ['/l', token()]">Go back</a>
         }
       </section>
     } @else {
@@ -49,6 +49,10 @@ export class DeleteRequest implements OnInit {
   private readonly api = inject(LinkService);
 
   readonly token = input.required<string>();
+  /** Already loaded by the personal page; old single-purpose links load it here. */
+  readonly preloaded = input<LinkInfo | null>(null);
+  /** Where "Go back" leads (defaults to the old link page). */
+  readonly back = input<string[] | null>(null);
   readonly info = signal<LinkInfo | null>(null);
   readonly invalid = signal(false);
   readonly sent = signal(false);
@@ -56,6 +60,10 @@ export class DeleteRequest implements OnInit {
   readonly error = signal<string | null>(null);
 
   async ngOnInit(): Promise<void> {
+    if (this.preloaded()) {
+      this.info.set(this.preloaded());
+      return;
+    }
     try {
       this.info.set(await this.api.get(this.token()));
     } catch {

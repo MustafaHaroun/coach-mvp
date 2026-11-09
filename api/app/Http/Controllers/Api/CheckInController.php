@@ -159,12 +159,7 @@ class CheckInController extends Controller
         abort_unless($checkIn->isOpen(), 409, 'This check-in is no longer open.');
 
         $checkIn->load('client.coach');
-        $url = $links->create(
-            $checkIn->client,
-            LinkPurpose::CheckIn,
-            $checkIn->due_at->copy()->addDays(CheckInScheduler::OPEN_DAYS),
-            $checkIn,
-        );
+        $url = $links->home($checkIn->client);
         Mail::to($checkIn->client->email)->queue(new CheckInRequest($checkIn, $url, isReminder: true));
 
         return response()->json(['data' => ['url' => $url]]);

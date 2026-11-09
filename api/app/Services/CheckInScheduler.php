@@ -205,7 +205,8 @@ class CheckInScheduler
             $checkIn->coach_id = $client->coach_id;
             $checkIn->save();
 
-            $url = $this->links->create($client, LinkPurpose::CheckIn, $dueAt->addDays(self::OPEN_DAYS), $checkIn);
+            // The email opens the client's personal page, where the check-in is on the to-do list.
+            $url = $this->links->home($client);
 
             $this->log($checkIn, 'request', 0);
 
@@ -274,7 +275,7 @@ class CheckInScheduler
             return false; // another run claimed them
         }
 
-        $url = $this->links->create($client, LinkPurpose::CheckIn, $closesAt, $checkIn);
+        $url = $this->links->home($client);
         Mail::to($client->email)->queue(new CheckInRequest($checkIn, $url, isReminder: true));
 
         return true;

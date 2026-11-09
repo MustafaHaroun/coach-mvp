@@ -20,6 +20,7 @@ class CoachingSettingsController extends Controller
         $data = $request->validate([
             'reminder_offsets_hours' => ['present', 'array', 'max:3'],
             'reminder_offsets_hours.*' => ['integer', 'between:1,144', 'distinct'],
+            'require_device_code' => ['sometimes', 'boolean'],
             'formula' => ['required', 'array'],
             'formula.activity_factors' => ['required', 'array'],
             'formula.activity_factors.sedentary' => ['required', 'numeric', 'between:1,3'],
@@ -48,6 +49,7 @@ class CoachingSettingsController extends Controller
         $request->user()->update([
             'reminder_offsets_hours' => $offsets,
             'formula_settings' => $formula,
+            ...(array_key_exists('require_device_code', $data) ? ['require_device_code' => (bool) $data['require_device_code']] : []),
         ]);
 
         return $this->respond($request);
@@ -59,6 +61,7 @@ class CoachingSettingsController extends Controller
 
         return response()->json(['data' => [
             'reminder_offsets_hours' => $coach->reminderOffsets(),
+            'require_device_code' => (bool) $coach->require_device_code,
             'formula' => NutritionFormula::settingsFor($coach),
         ]]);
     }

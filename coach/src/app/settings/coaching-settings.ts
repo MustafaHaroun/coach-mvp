@@ -31,6 +31,17 @@ import { ACTIVITY_LABELS, CoachingSettings, GOAL_LABELS } from '../core/models';
           }
         </div>
 
+        <h2>Client privacy</h2>
+        <label class="checkbox">
+          <input type="checkbox" [(ngModel)]="s.require_device_code" name="require_device_code" />
+          <span>
+            Ask clients for an email code the first time they open their page on a new phone or computer.
+            <small class="muted d-block">
+              Extra protection if a client forwards an email. They confirm each device once (valid for 90 days).
+            </small>
+          </span>
+        </label>
+
         <h2>Starting targets formula</h2>
         <p class="muted">
           Used to suggest calories and macros when a client submits their intake (Mifflin-St Jeor × activity factor,
@@ -82,6 +93,10 @@ import { ACTIVITY_LABELS, CoachingSettings, GOAL_LABELS } from '../core/models';
     }
     h2:not(:first-child) {
       margin-top: 24px;
+    }
+    .d-block {
+      display: block;
+      font-weight: 400;
     }
     h3 {
       font-size: 0.95rem;

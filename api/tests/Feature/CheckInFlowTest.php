@@ -233,7 +233,7 @@ class CheckInFlowTest extends TestCase
         $this->actingAs($this->client->coach)
             ->postJson("/api/check-ins/{$this->checkIn->id}/resend")
             ->assertOk()
-            ->assertJsonPath('data.url', fn ($url) => str_contains($url, '/l/'));
+            ->assertJsonPath('data.url', fn ($url) => str_contains($url, '/h/')); // the client's personal page
 
         Mail::assertQueued(CheckInRequest::class);
     }

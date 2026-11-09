@@ -42,12 +42,15 @@ docker compose run --rm coach npx ng test --watch=false
 Tests that must exist and stay green:
 - `api/tests/Feature/DataIsolationTest.php`: one coach can never read or change another coach's data. **Add every new coach endpoint to `clientRoutes()` or `otherRoutes()`.**
 - `api/tests/Feature/ClientLinkSecurityTest.php`: client link tokens (hash-only storage, expiry, revocation, one purpose, rate limiting).
+- `api/tests/Feature/ClientHomeTest.php`: the personal page (to-do list, sliding expiry, revoking, device codes).
 - `api/tests/Feature/CheckInSchedulingTest.php`: weekly check-in requests, reminders and missed check-ins, across time zones.
 - Billing tests are added in phase 5.
 
 ## Client links and weekly check-ins
 
-- Clients open `/c/l/<token>`. The token is 256 random bits, and only its SHA-256 hash is stored. Each link is for one client and one purpose (intake or check-in), and it expires. Sending a fresh link cancels the old one.
+- **Each client has one personal page** at `/c/h/<token>`. It shows a to-do list (the intake when the coach asks for it, and the open check-in), recently finished items, and the next check-in date. Every email (intake request, check-in day, reminders, "Email page link") carries a fresh link to the same page, because only the SHA-256 hash of each 256-bit token is stored. Links stay valid while used and expire after 60 days without use. The coach can revoke all of a client's links at once.
+- **Optional email code on new devices** (per coach, off by default, in Settings): the first time the page is opened on a new phone or computer, the client enters a 6-digit code sent by email. The device is then remembered for 90 days. Only hashes of codes and device tokens are stored.
+- Older single-purpose links (`/c/l/<token>`, intake or check-in) sent before the personal page keep working until they expire.
 - `php artisan checkins:run` runs every 15 minutes (the `scheduler` container does this). On each active client's check-in day, at 08:00 in the client's time zone, it creates the check-in and emails a link. If the client hasn't answered, it sends reminders at the coach's offsets (default: 24 h and 72 h later). A check-in nobody answers is marked missed after a week. The command is safe to run any number of times.
 - To try it locally, set a client's check-in day to today, then run `docker compose exec api php artisan checkins:run` and open the email in Mailpit.
 - **Check-in form builder** (Settings → Check-in form): each coach picks the fields clients fill in. They can switch built-in fields on or off (weight is always on), reorder them, or add their own number, 1–10, yes/no, choice and text questions. The form is defined in [`app/Support/CheckInForm.php`](api/app/Support/CheckInForm.php). Each check-in stores a copy of the form it was sent with, so editing the form never changes check-ins already sent. Answers to custom questions are stored encrypted in `check_ins.answers`.

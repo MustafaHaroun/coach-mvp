@@ -11,6 +11,7 @@ use App\Mail\IntakeInvitation;
 use App\Models\Client;
 use App\Models\IntakeResponse;
 use App\Models\Target;
+use App\Services\ClientHome;
 use App\Services\ClientLinks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,29 +20,34 @@ use Illuminate\Support\Facades\Mail;
 
 class IntakeController extends Controller
 {
-    /** Sends the client a fresh intake link (older intake links stop working). */
+    /**
+     * Asks the client for the intake form: it goes on their to-do list and they
+     * get an email with a link to their personal page.
+     */
     public function sendLink(Client $client, ClientLinks $links): JsonResponse
     {
         $this->authorize('update', $client);
         abort_if($client->isArchived(), 422, 'Unarchive this client first.');
 
-        $expiresAt = now()->addDays(ClientLinks::INTAKE_DAYS);
+        $url = DB::transaction(function () use ($client, $links) {
+            $client->forceFill(['intake_requested_at' => now()])->save();
+            $links->revoke($client, LinkPurpose::Intake); // older single-purpose intake links
 
-        $url = DB::transaction(function () use ($client, $links, $expiresAt) {
-            $links->revoke($client, LinkPurpose::Intake);
-
-            return $links->create($client, LinkPurpose::Intake, $expiresAt);
+            return $links->home($client);
         });
 
         $client->load('coach');
         Mail::to($client->email)->queue(new IntakeInvitation($client, $url));
 
         // The URL is returned once so the coach can also share it by chat. It is not stored.
-        return response()->json(['data' => ['url' => $url, 'expires_at' => $expiresAt->toIso8601String()]]);
+        return response()->json(['data' => [
+            'url' => $url,
+            'intake_requested_at' => $client->intake_requested_at->toIso8601String(),
+        ]]);
     }
 
     /** The latest intake answers, the suggested targets and the current approved targets. */
-    public function show(Client $client): JsonResponse
+    public function show(Client $client, ClientHome $home): JsonResponse
     {
         $this->authorize('view', $client);
 
@@ -50,6 +56,10 @@ class IntakeController extends Controller
 
         return response()->json([
             'data' => [
+                // Asked for and not filled in yet.
+                'requested_at' => $home->intakeIsDue($client)
+                    ? $client->intake_requested_at->toIso8601String()
+                    : null,
                 'intake' => $intake ? new IntakeResource($intake) : null,
                 'current_target' => $target ? new TargetResource($target) : null,
             ],

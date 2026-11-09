@@ -5,11 +5,12 @@ import { AuthService } from '../core/auth.service';
 import { ClientsService } from '../core/clients.service';
 import { Client, GOAL_LABELS, STATUS_LABELS, WEEKDAYS } from '../core/models';
 import { CheckInHistory } from './check-in-history';
+import { ClientPageCard } from './client-page-card';
 import { IntakePanel } from './intake-panel';
 
 @Component({
   selector: 'app-client-detail',
-  imports: [RouterLink, DatePipe, IntakePanel, CheckInHistory],
+  imports: [RouterLink, DatePipe, ClientPageCard, IntakePanel, CheckInHistory],
   template: `
     <p><a routerLink="/clients">&larr; All clients</a></p>
 
@@ -58,6 +59,7 @@ import { IntakePanel } from './intake-panel';
         <p class="notes">{{ c.notes || 'No notes yet.' }}</p>
       </div>
 
+      <app-client-page-card [client]="c" />
       <app-intake-panel [client]="c" />
       <app-check-in-history [client]="c" />
 

@@ -69,10 +69,10 @@ class CheckInSchedulingTest extends TestCase
         $this->assertSame(1, $this->requests());
         Mail::assertQueued(CheckInRequest::class, fn ($m) => $m->hasTo($client->email));
 
-        // The link expires when the next check-in is due.
+        // The email links to the client's personal page, where the check-in is on the to-do list.
         $link = ClientLink::withoutGlobalScopes()->sole();
-        $this->assertSame($checkIn->id, $link->check_in_id);
-        $this->assertTrue($link->expires_at->eq(CarbonImmutable::parse('2026-11-16 08:00', 'UTC')));
+        $this->assertSame('home', $link->purpose->value);
+        Mail::assertQueued(CheckInRequest::class, fn ($m) => str_contains($m->url, '/h/'));
     }
 
     public function test_running_again_does_not_create_or_send_twice(): void

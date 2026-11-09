@@ -1,8 +1,8 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom, map } from 'rxjs';
+import { Observable, firstValueFrom, map } from 'rxjs';
 
-export type Purpose = 'intake' | 'check_in';
+export type Purpose = 'home' | 'intake' | 'check_in';
 export type Units = 'metric' | 'imperial';
 
 /** One field of the check-in form, as the coach set it up. */
@@ -28,12 +28,28 @@ export interface FormField {
   poses?: { key: string; label: string; enabled: boolean }[];
 }
 
+/** One item on the client's to-do list. */
+export interface Task {
+  key: string;
+  kind: 'intake' | 'check_in';
+  title: string;
+  description: string;
+  status: 'todo' | 'done';
+  due_date?: string;
+  done_at?: string;
+}
+
 export interface LinkInfo {
   purpose: Purpose;
   coach_name: string;
   client_first_name: string;
   unit_system: Units;
   deletion_requested: boolean;
+  /** Same for every link of this client: drafts are saved under it. */
+  client_key?: string;
+  /** Personal page only. */
+  tasks?: Task[];
+  next_check_in?: string | null;
   intake?: {
     goal: string;
     consent: { version: string; paragraphs: string[] };
@@ -46,36 +62,112 @@ export interface LinkInfo {
   };
 }
 
-/** Calls the public, token-based API. The token in the URL is the only credential. */
+/** The coach asked for an email code on new devices, and this device isn't confirmed yet. */
+export class VerificationRequired extends Error {
+  constructor(
+    readonly emailHint: string,
+    readonly coachName: string,
+  ) {
+    super('verification_required');
+  }
+}
+
+const DEVICE_TOKENS_KEY = 'device-tokens';
+
+/**
+ * Calls the public, token-based API. The token in the URL is the credential.
+ *
+ * When the coach requires device confirmation, the page link also needs a
+ * device token (sent as X-Device-Token). Device tokens are kept in this
+ * browser per client ("scope", an opaque id the API gives us), so a shared
+ * tablet can hold several.
+ */
 @Injectable({ providedIn: 'root' })
 export class LinkService {
   private readonly http = inject(HttpClient);
+  private deviceToken: string | null = null;
 
   private base(token: string): string {
     return `/api/public/links/${encodeURIComponent(token)}`;
   }
 
-  get(token: string): Promise<LinkInfo> {
-    return firstValueFrom(this.http.get<{ data: LinkInfo }>(this.base(token)).pipe(map((r) => r.data)));
+  async get(token: string): Promise<LinkInfo> {
+    return this.call(() => this.http.get<{ data: LinkInfo }>(this.base(token), this.options()).pipe(map((r) => r.data)));
   }
 
   submitIntake(token: string, body: unknown): Promise<unknown> {
-    return firstValueFrom(this.http.post(`${this.base(token)}/intake`, body));
+    return this.call(() => this.http.post(`${this.base(token)}/intake`, body, this.options()));
   }
 
   uploadPhoto(token: string, pose: string, photo: Blob): Promise<unknown> {
     const form = new FormData();
     form.append('pose', pose);
     form.append('photo', photo, `${pose}.jpg`);
-    return firstValueFrom(this.http.post(`${this.base(token)}/check-in/photos`, form));
+    return this.call(() => this.http.post(`${this.base(token)}/check-in/photos`, form, this.options()));
   }
 
   submitCheckIn(token: string, body: unknown): Promise<unknown> {
-    return firstValueFrom(this.http.post(`${this.base(token)}/check-in`, body));
+    return this.call(() => this.http.post(`${this.base(token)}/check-in`, body, this.options()));
   }
 
   requestDeletion(token: string): Promise<unknown> {
-    return firstValueFrom(this.http.post(`${this.base(token)}/deletion-request`, {}));
+    return this.call(() => this.http.post(`${this.base(token)}/deletion-request`, {}, this.options()));
+  }
+
+  /** Emails the client a 6-digit code. Returns the message to show ("We sent a code to j•••@…"). */
+  async sendDeviceCode(token: string): Promise<string> {
+    const res = await firstValueFrom(this.http.post<{ message: string }>(`${this.base(token)}/device-code`, {}));
+    return res.message;
+  }
+
+  /** Confirms this device with the emailed code and remembers it. */
+  async verifyDevice(token: string, code: string): Promise<void> {
+    const res = await firstValueFrom(
+      this.http.post<{ data: { device_token: string; device_scope: string } }>(`${this.base(token)}/verify-device`, { code }),
+    );
+    this.deviceToken = res.data.device_token;
+    this.storeDeviceToken(res.data.device_scope, res.data.device_token);
+  }
+
+  private options() {
+    return this.deviceToken ? { headers: { 'X-Device-Token': this.deviceToken } } : {};
+  }
+
+  /**
+   * Runs a request. If the API says this device needs confirming, retries once
+   * with a device token this browser already has for that client; otherwise
+   * throws VerificationRequired so the page can ask for the emailed code.
+   */
+  private async call<T>(request: () => Observable<T>): Promise<T> {
+    try {
+      return await firstValueFrom(request());
+    } catch (err) {
+      const body = err instanceof HttpErrorResponse && err.status === 403 ? err.error : null;
+      if (!body?.verification_required) throw err;
+
+      const stored = this.storedDeviceTokens()[body.device_scope];
+      if (stored && stored !== this.deviceToken) {
+        this.deviceToken = stored;
+        return this.call(request);
+      }
+      throw new VerificationRequired(body.email_hint, body.coach_name);
+    }
+  }
+
+  private storedDeviceTokens(): Record<string, string> {
+    try {
+      return JSON.parse(localStorage.getItem(DEVICE_TOKENS_KEY) ?? '{}');
+    } catch {
+      return {};
+    }
+  }
+
+  private storeDeviceToken(scope: string, token: string): void {
+    try {
+      localStorage.setItem(DEVICE_TOKENS_KEY, JSON.stringify({ ...this.storedDeviceTokens(), [scope]: token }));
+    } catch {
+      // Storage blocked (private mode): the client will be asked for a code again next time.
+    }
   }
 }
 

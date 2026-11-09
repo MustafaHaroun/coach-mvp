@@ -23,6 +23,7 @@ class Coach extends Authenticatable
         'reminder_offsets_hours',
         'formula_settings',
         'check_in_form',
+        'require_device_code',
     ];
 
     // Optional settings; null means "use the defaults".
@@ -30,6 +31,7 @@ class Coach extends Authenticatable
         'reminder_offsets_hours' => null,
         'formula_settings' => null,
         'check_in_form' => null,
+        'require_device_code' => false,
     ];
 
     protected $hidden = [
@@ -45,6 +47,7 @@ class Coach extends Authenticatable
             'reminder_offsets_hours' => 'array',
             'formula_settings' => 'array',
             'check_in_form' => 'array',
+            'require_device_code' => 'boolean',
         ];
     }
 

@@ -1,10 +1,19 @@
 import { Routes } from '@angular/router';
 
 /*
- * Client pages are opened from personal links: /c/l/<token>.
- * Phase 3 adds nutrition totals and phase 4 "My plan" to the same link page.
+ * Client pages are opened from personal links: /c/h/<token> (personal page).
  */
 export const routes: Routes = [
+  // The client's personal page (every email links here) and the forms opened from it.
+  {
+    path: 'h/:token',
+    loadComponent: () => import('./pages/home-page').then((m) => m.HomePage),
+  },
+  {
+    path: 'h/:token/:view',
+    loadComponent: () => import('./pages/home-page').then((m) => m.HomePage),
+  },
+  // Older single-purpose links (intake / check-in) sent before the personal page.
   {
     path: 'l/:token',
     loadComponent: () => import('./pages/link-page').then((m) => m.LinkPage),

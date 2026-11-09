@@ -14,7 +14,9 @@ use App\Models\CheckIn;
 use App\Models\ClientLink;
 use App\Models\DeletionRequest;
 use App\Models\IntakeResponse;
+use App\Services\ClientHome;
 use App\Services\ClientLinks;
+use App\Services\DeviceVerification;
 use App\Services\NutritionFormula;
 use App\Services\PhotoStorage;
 use App\Support\CheckInForm;
@@ -27,7 +29,13 @@ use Illuminate\Validation\Rule;
 
 /**
  * Endpoints for the client pages. No login: the link token in the URL is the
- * only credential, and it works only for its own client and purpose.
+ * only credential.
+ *
+ * - A home link opens the client's personal page: a to-do list with the intake
+ *   (when the coach asked for it) and the open check-in. If the coach turned on
+ *   "email code on new devices", home links also need a confirmed device
+ *   (X-Device-Token header).
+ * - Older intake and check-in links work only for their own form.
  *
  * These routes run without the session/cookie middleware (see routes/api.php),
  * so no coach is ever "logged in" here and nothing is scoped by a session.
@@ -35,11 +43,15 @@ use Illuminate\Validation\Rule;
  */
 class PublicLinkController extends Controller
 {
-    public function __construct(private ClientLinks $links) {}
+    public function __construct(
+        private ClientLinks $links,
+        private ClientHome $home,
+        private DeviceVerification $devices,
+    ) {}
 
-    public function show(string $token): JsonResponse
+    public function show(Request $request, string $token): JsonResponse
     {
-        $link = $this->resolveOrFail($token);
+        $link = $this->resolveOrFail($request, $token);
         $client = $link->client;
         $coach = $client->coach;
 
@@ -49,17 +61,23 @@ class PublicLinkController extends Controller
             'client_first_name' => $client->firstName(),
             'unit_system' => $coach->unit_system,
             'deletion_requested' => $client->deletionRequests()->withoutGlobalScopes()->whereNull('dismissed_at')->exists(),
+            // Opaque per-client key, so form drafts saved in the browser carry over between links.
+            'client_key' => DeviceVerification::scope($client),
         ];
 
-        if ($link->purpose === LinkPurpose::Intake) {
+        if ($link->purpose === LinkPurpose::Home) {
+            $data['tasks'] = $this->home->tasks($client);
+            $data['next_check_in'] = $this->home->nextCheckInDate($client);
+        }
+
+        if ($this->canDoIntake($link)) {
             $data['intake'] = [
                 'goal' => $client->goal,
                 'consent' => ['version' => Consent::VERSION, 'paragraphs' => Consent::paragraphs($coach)],
             ];
         }
 
-        if ($link->purpose === LinkPurpose::CheckIn) {
-            $checkIn = $this->checkInFor($link);
+        if ($checkIn = $this->checkInFor($link, required: false)) {
             $data['check_in'] = [
                 'due_date' => $checkIn->due_date->toDateString(),
                 'is_open' => $checkIn->isOpen(),
@@ -74,7 +92,9 @@ class PublicLinkController extends Controller
 
     public function submitIntake(Request $request, string $token, NutritionFormula $formula): JsonResponse
     {
-        $link = $this->resolveOrFail($token, LinkPurpose::Intake);
+        $link = $this->resolveOrFail($request, $token);
+        abort_unless($link->purpose !== LinkPurpose::CheckIn, 404, 'This link is not valid.');
+        abort_unless($this->canDoIntake($link), 409, 'Your intake form has already been sent.');
         $client = $link->client;
 
         $data = $request->validate([
@@ -88,7 +108,7 @@ class PublicLinkController extends Controller
             'measurements.waist_cm' => ['nullable', 'numeric', 'between:30,250'],
             'measurements.hips_cm' => ['nullable', 'numeric', 'between:30,250'],
             'measurements.chest_cm' => ['nullable', 'numeric', 'between:30,250'],
-            'answers' => ['required', 'array'],
+            'answers' => ['present', 'array'], // every answer is optional
             'answers.goal_details' => ['nullable', 'string', 'max:2000'],
             'answers.target_weight_kg' => ['nullable', 'numeric', 'between:30,350'],
             'answers.medical_conditions' => ['nullable', 'string', 'max:2000'],
@@ -125,7 +145,7 @@ class PublicLinkController extends Controller
 
             $intake = new IntakeResponse([
                 'client_id' => $client->id,
-                'answers' => array_filter($data['answers'], fn ($v) => $v !== null && $v !== ''),
+                'answers' => array_filter($data['answers'] ?? [], fn ($v) => $v !== null && $v !== ''),
                 'weight_kg' => $data['weight_kg'],
                 'measurements' => array_filter($data['measurements'] ?? [], fn ($v) => $v !== null),
                 'suggestion' => $suggestion,
@@ -135,7 +155,8 @@ class PublicLinkController extends Controller
             $intake->coach_id = $client->coach_id;
             $intake->save();
 
-            // The form is done: this link (and any older intake link) stops working.
+            // The form is done: older single-purpose intake links stop working.
+            // (Home links stay: the page now shows the intake as done.)
             $this->links->revoke($client, LinkPurpose::Intake);
         });
 
@@ -145,7 +166,8 @@ class PublicLinkController extends Controller
 
     public function uploadPhoto(Request $request, string $token, PhotoStorage $photos): JsonResponse
     {
-        $link = $this->resolveOrFail($token, LinkPurpose::CheckIn);
+        $link = $this->resolveOrFail($request, $token);
+        abort_if($link->purpose === LinkPurpose::Intake, 404, 'This link is not valid.');
         $checkIn = $this->checkInFor($link);
         abort_unless($checkIn->isOpen(), 409, 'This check-in has already been submitted.');
 
@@ -165,7 +187,8 @@ class PublicLinkController extends Controller
 
     public function submitCheckIn(Request $request, string $token): JsonResponse
     {
-        $link = $this->resolveOrFail($token, LinkPurpose::CheckIn);
+        $link = $this->resolveOrFail($request, $token);
+        abort_if($link->purpose === LinkPurpose::Intake, 404, 'This link is not valid.');
         $checkIn = $this->checkInFor($link);
         abort_unless($checkIn->isOpen(), 409, 'This check-in has already been submitted.');
 
@@ -191,6 +214,7 @@ class PublicLinkController extends Controller
                 'submitted_at' => now(),
             ]);
 
+            // Older single-purpose links for this check-in stop working; home links stay.
             $this->links->revoke($link->client, LinkPurpose::CheckIn, $checkIn);
         });
 
@@ -198,9 +222,9 @@ class PublicLinkController extends Controller
     }
 
     /** Any valid link can be used to ask for deletion. The coach is notified and confirms. */
-    public function requestDeletion(string $token): JsonResponse
+    public function requestDeletion(Request $request, string $token): JsonResponse
     {
-        $link = $this->resolveOrFail($token);
+        $link = $this->resolveOrFail($request, $token);
         $client = $link->client;
 
         $alreadyRequested = $client->deletionRequests()->withoutGlobalScopes()->whereNull('dismissed_at')->exists();
@@ -217,13 +241,85 @@ class PublicLinkController extends Controller
         ], 201);
     }
 
-    private function resolveOrFail(string $token, ?LinkPurpose $purpose = null): ClientLink
+    /** Emails a 6-digit code to the client (home links, when the coach requires device codes). */
+    public function sendDeviceCode(string $token): JsonResponse
     {
-        return $this->links->resolve($token, $purpose) ?? abort(404, 'This link is not valid.');
+        $link = $this->resolveHomeForDeviceCheck($token);
+        $this->devices->sendCode($link->client);
+
+        return response()->json([
+            'message' => 'We sent a code to '.DeviceVerification::emailHint($link->client->email).'.',
+        ]);
     }
 
-    private function checkInFor(ClientLink $link): CheckIn
+    /** Checks the code; the response holds the device token the browser keeps. */
+    public function verifyDevice(Request $request, string $token): JsonResponse
     {
-        return CheckIn::withoutGlobalScopes()->findOrFail($link->check_in_id);
+        $link = $this->resolveHomeForDeviceCheck($token);
+        $data = $request->validate(['code' => ['required', 'digits:6']]);
+
+        return response()->json([
+            'data' => [
+                'device_token' => $this->devices->verify($link->client, $data['code']),
+                'device_scope' => DeviceVerification::scope($link->client),
+            ],
+        ], 201);
+    }
+
+    private function resolveOrFail(Request $request, string $token): ClientLink
+    {
+        $link = $this->links->resolve($token) ?? abort(404, 'This link is not valid.');
+
+        // The coach asked for an email code on new devices: home links need a confirmed device.
+        if ($link->purpose === LinkPurpose::Home
+            && $this->devices->required($link->client)
+            && ! $this->devices->isTrusted($link->client, $request->header('X-Device-Token'))) {
+            abort(response()->json([
+                'message' => 'Please confirm this device with the code we email you.',
+                'verification_required' => true,
+                'email_hint' => DeviceVerification::emailHint($link->client->email),
+                'device_scope' => DeviceVerification::scope($link->client),
+                'coach_name' => $link->client->coach->displayName(),
+            ], 403));
+        }
+
+        return $link;
+    }
+
+    private function resolveHomeForDeviceCheck(string $token): ClientLink
+    {
+        $link = $this->links->resolve($token, LinkPurpose::Home) ?? abort(404, 'This link is not valid.');
+        abort_unless($this->devices->required($link->client), 404, 'This link is not valid.');
+
+        return $link;
+    }
+
+    /** Old intake links: always. Home links: only while the intake is on the to-do list. */
+    private function canDoIntake(ClientLink $link): bool
+    {
+        return match ($link->purpose) {
+            LinkPurpose::Intake => true,
+            LinkPurpose::Home => $this->home->intakeIsDue($link->client),
+            LinkPurpose::CheckIn => false,
+        };
+    }
+
+    /**
+     * The check-in a link works on: its own (old check-in links) or the one
+     * currently waiting for the client (home links).
+     */
+    private function checkInFor(ClientLink $link, bool $required = true): ?CheckIn
+    {
+        $checkIn = match ($link->purpose) {
+            LinkPurpose::CheckIn => CheckIn::withoutGlobalScopes()->find($link->check_in_id),
+            LinkPurpose::Home => $this->home->openCheckIn($link->client),
+            LinkPurpose::Intake => null,
+        };
+
+        if (! $checkIn && $required) {
+            abort(409, "There's no check-in waiting right now.");
+        }
+
+        return $checkIn;
     }
 }
