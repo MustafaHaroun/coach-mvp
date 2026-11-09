@@ -7,11 +7,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Cashier\Billable;
 
 class Coach extends Authenticatable
 {
     /** @use HasFactory<CoachFactory> */
-    use HasFactory, Notifiable;
+    use Billable, HasFactory, Notifiable;
 
     protected $fillable = [
         'name',
@@ -40,6 +41,7 @@ class Coach extends Authenticatable
         'min_calories' => null,
         'min_fat_g' => null,
         'suggestion_rules' => null,
+        'payment_failed_at' => null,
     ];
 
     protected $hidden = [
@@ -60,6 +62,8 @@ class Coach extends Authenticatable
             'suggestion_rules' => 'array',
             'min_calories' => 'integer',
             'min_fat_g' => 'integer',
+            'trial_ends_at' => 'datetime',
+            'payment_failed_at' => 'datetime',
         ];
     }
 

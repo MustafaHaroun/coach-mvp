@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Mail\CoachMessage;
+use App\Services\Billing\BillingStatus;
 use App\Models\Client;
+use App\Models\Coach;
 use App\Models\ScheduledMessage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -15,7 +17,7 @@ use Illuminate\Support\Facades\Mail;
  */
 class ScheduledMessages
 {
-    public function __construct(private ClientLinks $links) {}
+    public function __construct(private ClientLinks $links, private BillingStatus $billing) {}
 
     public function sendDue(): int
     {
@@ -26,6 +28,14 @@ class ScheduledMessages
             ->where('send_at', '<=', now())
             ->get()
             ->each(function (ScheduledMessage $message) use (&$sent) {
+                // Paused account: don't send, and don't send it late either once they're back.
+                $coach = Coach::find($message->coach_id);
+                if (! $coach || $this->billing->isReadOnly($coach)) {
+                    $message->forceFill(['status' => 'cancelled'])->save();
+
+                    return;
+                }
+
                 $recipients = DB::table('scheduled_message_recipients')
                     ->where('scheduled_message_id', $message->id)
                     ->whereNull('sent_at')

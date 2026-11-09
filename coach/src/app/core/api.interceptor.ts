@@ -27,6 +27,12 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
         auth.clear();
         router.navigate(['/login']);
       }
+
+      // The account is paused (trial ended / payment problem): explain on the Billing page.
+      if (err instanceof HttpErrorResponse && err.status === 403 && err.error?.code === 'account_read_only') {
+        auth.refresh();
+        router.navigate(['/billing'], { queryParams: { paused: 1 } });
+      }
       return throwError(() => err);
     }),
   );

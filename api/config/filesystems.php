@@ -66,6 +66,20 @@ return [
             'report' => false,
         ],
 
+        // Encrypted database backups: a SEPARATE private bucket (and ideally separate keys),
+        // so a problem with the main bucket can't take the backups with it.
+        'backups' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_AWS_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
+            'secret' => env('BACKUP_AWS_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
+            'region' => env('BACKUP_AWS_DEFAULT_REGION', env('AWS_DEFAULT_REGION')),
+            'bucket' => env('BACKUP_AWS_BUCKET'),
+            'endpoint' => env('BACKUP_AWS_ENDPOINT', env('AWS_ENDPOINT')),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'throw' => true,
+            'report' => false,
+        ],
+
         // Same bucket, but signed URLs are made for the address the *browser* uses.
         // Only needed locally, where the API reaches storage at http://s3:8333 inside
         // Docker while the browser reaches it at http://localhost:8333. Signing needs

@@ -6,6 +6,7 @@ use App\Enums\ActivityLevel;
 use App\Enums\ClientGoal;
 use App\Enums\ClientStatus;
 use App\Enums\Sex;
+use App\Jobs\SyncSeats;
 use App\Models\Concerns\BelongsToCoach;
 use Database\Factories\ClientFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,6 +43,19 @@ class Client extends Model
     protected $attributes = [
         'status' => 'onboarding',
     ];
+
+    /** Seats (non-archived clients) are billed: keep Stripe's quantity in step. */
+    protected static function booted(): void
+    {
+        $sync = fn (Client $client) => SyncSeats::dispatch($client->coach_id);
+        static::created($sync);
+        static::deleted($sync);
+        static::updated(function (Client $client) use ($sync) {
+            if ($client->wasChanged('archived_at')) {
+                $sync($client);
+            }
+        });
+    }
 
     protected function casts(): array
     {

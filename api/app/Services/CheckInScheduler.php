@@ -9,6 +9,7 @@ use App\Mail\CheckInRequest;
 use App\Models\CheckIn;
 use App\Models\Client;
 use App\Models\ReminderLog;
+use App\Services\Billing\BillingStatus;
 use App\Support\CheckInForm;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -35,7 +36,7 @@ class CheckInScheduler
 
     public const OPEN_DAYS = 7; // a check-in (and its links) stays open until the next one is due
 
-    public function __construct(private ClientLinks $links) {}
+    public function __construct(private ClientLinks $links, private BillingStatus $billing) {}
 
     /** @return array{created:int, reminded:int, missed:int} */
     public function run(?CarbonImmutable $now = null): array
@@ -71,6 +72,10 @@ class CheckInScheduler
 
     private function createCheckInIfDue(Client $client, CarbonImmutable $now): bool
     {
+        if ($this->billing->isReadOnly($client->coach)) {
+            return false; // paused account: no check-ins
+        }
+
         $local = $now->setTimezone($client->effectiveTimezone());
         $dueAt = $local->startOfDay()->setTime(self::SEND_HOUR, 0);
 
@@ -241,7 +246,7 @@ class CheckInScheduler
     private function remindIfDue(CheckIn $checkIn, CarbonImmutable $now): bool
     {
         $client = $checkIn->client;
-        if ($client->isArchived() || $client->status !== ClientStatus::Active) {
+        if ($client->isArchived() || $client->status !== ClientStatus::Active || $this->billing->isReadOnly($client->coach)) {
             return false;
         }
 

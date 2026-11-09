@@ -15,9 +15,6 @@ x-php: &php
     target: prod
   env_file: api/.env.production
   restart: unless-stopped
-  depends_on:
-    db:
-      condition: service_healthy
 
 services:
   caddy:
@@ -48,8 +45,11 @@ services:
     <<: *php
     command: ["php", "artisan", "schedule:work"]
 
+  # Only if you run Postgres on the same server (start with: --profile local-db).
+  # Recommended instead: a managed database (e.g. DigitalOcean Managed PostgreSQL).
   db:
     image: postgres:17-alpine
+    profiles: ["local-db"]
     env_file: .env.db.production
     volumes:
       - pgdata:/var/lib/postgresql/data

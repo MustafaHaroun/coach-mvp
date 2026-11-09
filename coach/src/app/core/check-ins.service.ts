@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import {
+  BillingOverview,
   Macros,
   MessageTemplate,
   Report,
@@ -163,6 +164,20 @@ export class CheckInsService {
 
   cancelMessage(id: number): Observable<ScheduledMessage> {
     return this.http.post<{ data: ScheduledMessage }>(`/api/scheduled-messages/${id}/cancel`, {}).pipe(map((r) => r.data));
+  }
+
+  // --- Billing ---
+
+  billing(): Observable<BillingOverview> {
+    return this.http.get<{ data: BillingOverview }>('/api/billing').pipe(map((r) => r.data));
+  }
+
+  checkout(interval: 'month' | 'year'): Observable<string> {
+    return this.http.post<{ data: { url: string } }>('/api/billing/checkout', { interval }).pipe(map((r) => r.data.url));
+  }
+
+  portal(): Observable<string> {
+    return this.http.post<{ data: { url: string } }>('/api/billing/portal', {}).pipe(map((r) => r.data.url));
   }
 
   clientPage(clientId: number): Observable<ClientPageStatus> {

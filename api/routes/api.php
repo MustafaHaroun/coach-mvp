@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\AttentionController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BillingController;
+use App\Http\Middleware\EnsureAccountWritable;
 use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\CheckInFormController;
 use App\Http\Controllers\Api\ClientController;
@@ -30,12 +32,16 @@ Route::middleware('throttle:auth')->group(function () {
     Route::post('reset-password', [AuthController::class, 'resetPassword']);
 });
 
-Route::middleware('auth:sanctum')->group(function () {
-    Route::post('logout', [AuthController::class, 'logout']);
+Route::middleware(['auth:sanctum', EnsureAccountWritable::class])->group(function () {
+    Route::post('logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::get('me', [ProfileController::class, 'show']);
-    Route::put('me', [ProfileController::class, 'update']);
-    Route::put('me/password', [ProfileController::class, 'updatePassword']);
+    Route::put('me', [ProfileController::class, 'update'])->name('me.update');
+    Route::put('me/password', [ProfileController::class, 'updatePassword'])->name('me.password');
+
+    Route::get('billing', [BillingController::class, 'show'])->name('billing.show');
+    Route::post('billing/checkout', [BillingController::class, 'checkout'])->name('billing.checkout');
+    Route::post('billing/portal', [BillingController::class, 'portal'])->name('billing.portal');
 
     Route::get('settings/coaching', [CoachingSettingsController::class, 'show']);
     Route::put('settings/coaching', [CoachingSettingsController::class, 'update']);
@@ -85,7 +91,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('scheduled-messages/{message}/cancel', [MessageController::class, 'cancel']);
 
     Route::get('deletion-requests', [DeletionRequestController::class, 'index']);
-    Route::post('deletion-requests/{deletionRequest}/dismiss', [DeletionRequestController::class, 'dismiss']);
+    Route::post('deletion-requests/{deletionRequest}/dismiss', [DeletionRequestController::class, 'dismiss'])->name('deletion-requests.dismiss');
 });
 
 /*
@@ -105,7 +111,7 @@ Route::prefix('public/links/{token}')
             Route::post('intake', [PublicLinkController::class, 'submitIntake']);
             Route::post('check-in/photos', [PublicLinkController::class, 'uploadPhoto']);
             Route::post('check-in', [PublicLinkController::class, 'submitCheckIn']);
-            Route::post('deletion-request', [PublicLinkController::class, 'requestDeletion']);
+            Route::post('deletion-request', [PublicLinkController::class, 'requestDeletion'])->name('public.deletion-request');
             Route::post('nutrition', [PublicLinkController::class, 'saveNutrition']);
             Route::delete('nutrition', [PublicLinkController::class, 'deleteNutrition']);
             Route::post('device-code', [PublicLinkController::class, 'sendDeviceCode']);

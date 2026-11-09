@@ -24,6 +24,9 @@ class CoachFactory extends Factory
             'timezone' => 'UTC',
             'unit_system' => 'metric',
             'remember_token' => Str::random(10),
+            // A long trial, so tests of other features (some travel weeks ahead) never hit
+            // read-only mode. Billing tests set their own dates.
+            'trial_ends_at' => now()->addYear(),
         ];
     }
 }

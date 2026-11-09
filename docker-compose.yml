@@ -121,6 +121,21 @@ services:
       aws --endpoint-url http://s3:8333 s3 mb s3://coach-private || true
       "
 
+  # Forwards Stripe test-mode webhooks to the local API. Optional, start with:
+  #   docker compose --profile stripe up -d stripe
+  # Uses STRIPE_SECRET from api/.env (test key only).
+  stripe:
+    image: stripe/stripe-cli:latest
+    profiles: ["stripe"]
+    env_file: api/.env
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        stripe listen --latest --api-key $$STRIPE_SECRET --forward-to http://api:8000/stripe/webhook
+        --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,customer.updated,customer.deleted,payment_method.automatically_updated,invoice.payment_action_required,invoice.payment_succeeded,invoice.payment_failed,invoice.paid,invoice.upcoming
+    depends_on:
+      - api
+
 volumes:
   pgdata:
   s3data:

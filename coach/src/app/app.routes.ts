@@ -4,6 +4,15 @@ import { authGuard, guestGuard } from './core/auth.guards';
 export const routes: Routes = [
   // "/" goes to the dashboard; authGuard sends logged-out visitors on to /login.
   { path: '', pathMatch: 'full', redirectTo: 'home' },
+  // Public pages, no login needed.
+  {
+    path: '',
+    loadComponent: () => import('./legal/legal-layout').then((m) => m.LegalLayout),
+    children: [
+      { path: 'privacy', loadComponent: () => import('./legal/privacy').then((m) => m.Privacy) },
+      { path: 'terms', loadComponent: () => import('./legal/terms').then((m) => m.Terms) },
+    ],
+  },
   {
     path: '',
     canActivate: [guestGuard],
@@ -55,6 +64,10 @@ export const routes: Routes = [
         loadComponent: () => import('./inbox/check-in-detail').then((m) => m.CheckInDetail),
       },
       {
+        path: 'billing',
+        loadComponent: () => import('./billing/billing').then((m) => m.Billing),
+      },
+      {
         path: 'messages',
         loadComponent: () => import('./messages/messages').then((m) => m.Messages),
       },
@@ -68,5 +81,5 @@ export const routes: Routes = [
       },
     ],
   },
-  { path: '**', redirectTo: 'clients' },
+  { path: '**', redirectTo: 'home' },
 ];

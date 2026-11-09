@@ -38,7 +38,12 @@ import { InvalidLink } from './invalid-link';
       }
       @case ('form') {
         @if (info(); as i) {
-          @if (i.purpose === 'intake') {
+          @if (i.unavailable) {
+            <section class="card">
+              <h1>Temporarily unavailable</h1>
+              <p>This page isn't available right now. Please contact your coach.</p>
+            </section>
+          } @else if (i.purpose === 'intake') {
             <app-intake-form [token]="token()" [info]="i" (done)="state.set('done')" />
           } @else {
             <app-check-in-form [token]="token()" [info]="i" (done)="state.set('done')" />
@@ -52,7 +57,8 @@ import { InvalidLink } from './invalid-link';
       @if (state() === 'form') {
       <footer class="footer">
         <p>Coaching by {{ i.coach_name }}.</p>
-        <a [routerLink]="['/l', token(), 'delete-my-data']">Delete my data</a>
+        <a [routerLink]="['/l', token(), 'delete-my-data']">Delete my data</a> ·
+        <a routerLink="/privacy">Privacy</a>
       </footer>
       }
     }

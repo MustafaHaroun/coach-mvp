@@ -37,6 +37,10 @@ import { AuthService } from '../core/auth.service';
         <span>Repeat password</span>
         <input type="password" formControlName="password_confirmation" autocomplete="new-password" required />
       </label>
+      <p class="muted agree">
+        By creating an account you agree to the <a routerLink="/terms" target="_blank">terms</a> and the
+        <a routerLink="/privacy" target="_blank">privacy policy</a>.
+      </p>
       <button class="btn btn--primary btn--block" type="submit" [disabled]="busy()">
         {{ busy() ? 'Creating account…' : 'Create account' }}
       </button>
@@ -44,6 +48,11 @@ import { AuthService } from '../core/auth.service';
     <p class="auth-links">
       <span>Already have an account? <a routerLink="/login">Log in</a></span>
     </p>
+  `,
+  styles: `
+    .agree {
+      font-size: 0.9rem;
+    }
   `,
 })
 export class Signup {

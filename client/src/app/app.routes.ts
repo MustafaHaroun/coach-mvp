@@ -23,6 +23,10 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/delete-request').then((m) => m.DeleteRequest),
   },
   {
+    path: 'privacy',
+    loadComponent: () => import('./pages/privacy').then((m) => m.Privacy),
+  },
+  {
     path: '**',
     loadComponent: () => import('./pages/invalid-link').then((m) => m.InvalidLink),
   },

@@ -21,16 +21,24 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Cashier\Cashier;
+use App\Services\Billing\BillingGateway;
+use App\Services\Billing\CashierBillingGateway;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Our BillingStatus decides when a past-due account becomes read-only (after a grace period).
+        Cashier::keepPastDueSubscriptionsActive();
+        $this->app->bind(BillingGateway::class, CashierBillingGateway::class);
     }
 
     public function boot(): void
     {
+        // The Stripe customer is the coach, not a "user".
+        Cashier::useCustomerModel(Coach::class);
+
         // Catch lazy loading and silently dropped attributes while developing.
         Model::shouldBeStrict(! $this->app->isProduction());
 

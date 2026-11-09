@@ -10,6 +10,7 @@ use App\Models\Client;
 use App\Models\Coach;
 use App\Models\Suggestion;
 use App\Models\Target;
+use App\Services\Billing\BillingStatus;
 use Illuminate\Support\Collection;
 
 /**
@@ -54,7 +55,8 @@ class SuggestionRules
         $client->loadMissing('coach');
         $coach = $client->coach;
 
-        if (! self::minimumsSet($coach) || $client->status !== ClientStatus::Active || $client->isArchived()) {
+        if (! self::minimumsSet($coach) || $client->status !== ClientStatus::Active || $client->isArchived()
+            || app(BillingStatus::class)->isReadOnly($coach)) {
             return null;
         }
 

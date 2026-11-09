@@ -6,6 +6,8 @@ FROM php:8.4-fpm-alpine AS base
 
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions pdo_pgsql pdo_sqlite intl zip bcmath pcntl exif gd opcache
+# pg_dump + age: encrypted database backups (php artisan backup:database)
+RUN apk add --no-cache postgresql17-client age
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY docker/php/php-common.ini /usr/local/etc/php/conf.d/zz-common.ini

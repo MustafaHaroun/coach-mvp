@@ -17,6 +17,7 @@ use App\Models\DeletionRequest;
 use App\Models\IntakeResponse;
 use App\Models\NutritionEntry;
 use App\Models\Report;
+use App\Services\Billing\BillingStatus;
 use App\Services\ClientHome;
 use App\Services\ClientLinks;
 use App\Services\DeviceVerification;
@@ -54,13 +55,26 @@ class PublicLinkController extends Controller
         private ClientHome $home,
         private DeviceVerification $devices,
         private Nutrition $nutrition,
+        private BillingStatus $billing,
     ) {}
 
     public function show(Request $request, string $token): JsonResponse
     {
-        $link = $this->resolveOrFail($request, $token);
+        $link = $this->resolveOrFail($request, $token, allowWhenPaused: true);
         $client = $link->client;
         $coach = $client->coach;
+
+        // The coach's account is paused: show a "temporarily unavailable" page (deleting data still works).
+        if ($this->billing->isReadOnly($coach)) {
+            return response()->json(['data' => [
+                'purpose' => $link->purpose,
+                'unavailable' => true,
+                'coach_name' => $coach->displayName(),
+                'client_first_name' => $client->firstName(),
+                'unit_system' => $coach->unit_system,
+                'deletion_requested' => $client->deletionRequests()->withoutGlobalScopes()->whereNull('dismissed_at')->exists(),
+            ]]);
+        }
 
         $data = [
             'purpose' => $link->purpose,
@@ -236,7 +250,7 @@ class PublicLinkController extends Controller
     /** Any valid link can be used to ask for deletion. The coach is notified and confirms. */
     public function requestDeletion(Request $request, string $token): JsonResponse
     {
-        $link = $this->resolveOrFail($request, $token);
+        $link = $this->resolveOrFail($request, $token, allowWhenPaused: true);
         $client = $link->client;
 
         $alreadyRequested = $client->deletionRequests()->withoutGlobalScopes()->whereNull('dismissed_at')->exists();
@@ -342,9 +356,16 @@ class PublicLinkController extends Controller
         ], 201);
     }
 
-    private function resolveOrFail(Request $request, string $token): ClientLink
+    private function resolveOrFail(Request $request, string $token, bool $allowWhenPaused = false): ClientLink
     {
         $link = $this->links->resolve($token) ?? abort(404, 'This link is not valid.');
+
+        if (! $allowWhenPaused && $this->billing->isReadOnly($link->client->coach)) {
+            abort(response()->json([
+                'message' => 'This page is temporarily unavailable. Please contact your coach.',
+                'unavailable' => true,
+            ], 423));
+        }
 
         // The coach asked for an email code on new devices: home links need a confirmed device.
         if ($link->purpose === LinkPurpose::Home

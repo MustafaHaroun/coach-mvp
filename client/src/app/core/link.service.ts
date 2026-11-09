@@ -76,6 +76,8 @@ export interface LinkInfo {
   client_first_name: string;
   unit_system: Units;
   deletion_requested: boolean;
+  /** The coach's account is paused: the page is temporarily unavailable (deleting data still works). */
+  unavailable?: boolean;
   /** Same for every link of this client: drafts are saved under it. */
   client_key?: string;
   /** Personal page only. */
@@ -241,6 +243,7 @@ export function errorMessage(err: unknown): string {
     if (err.status === 404) return 'This link is no longer valid. Please ask your coach for a new one.';
     if (err.status === 409) return 'This has already been sent.';
     if (err.status === 413) return 'This photo is too large.';
+    if (err.status === 423) return 'This page is temporarily unavailable. Please contact your coach.';
     if (err.status === 429) return 'Too many tries. Please wait a minute and try again.';
     if (err.status === 422) {
       const errors = err.error?.errors as Record<string, string[]> | undefined;

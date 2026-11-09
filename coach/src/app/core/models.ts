@@ -2,6 +2,42 @@ export type UnitSystem = 'metric' | 'imperial';
 export type ClientGoal = 'lose_fat' | 'maintain' | 'build_muscle';
 export type ClientStatus = 'onboarding' | 'active' | 'paused';
 
+export interface BillingState {
+  state: 'trial' | 'active' | 'grace' | 'read_only';
+  reason: 'trial_ended' | 'payment_failed' | 'canceled' | null;
+  trial_ends_at: string | null;
+  grace_ends_at: string | null;
+  read_only_since: string | null;
+  deletes_at: string | null;
+  subscribed: boolean;
+}
+
+export interface BillingQuote {
+  interval: 'month' | 'year';
+  seats: number;
+  included_seats: number;
+  extra_seats: number;
+  base_cents: number;
+  extra_seat_cents: number;
+  total_cents: number;
+  currency: string;
+}
+
+export interface BillingOverview {
+  status: BillingState;
+  seats: number;
+  quotes: { month: BillingQuote; year: BillingQuote };
+  subscription: {
+    status: string;
+    interval: 'month' | 'year' | null;
+    renews_at: string | null;
+    cancel_at_period_end: boolean;
+    card_last_four: string | null;
+    card_brand: string | null;
+    currency: string;
+  } | null;
+}
+
 export interface Coach {
   id: number;
   name: string;
@@ -10,6 +46,7 @@ export interface Coach {
   timezone: string;
   unit_system: UnitSystem;
   seat_count: number;
+  billing: BillingState;
 }
 
 export interface Client {

@@ -36,6 +36,8 @@ class AuthController extends Controller
             'email' => Str::lower($data['email']),
             'timezone' => $data['timezone'] ?? 'UTC',
         ]);
+        // 14-day free trial with every feature, no card needed.
+        $coach->forceFill(['trial_ends_at' => now()->addDays(config('billing.trial_days'))])->save();
 
         Auth::guard('web')->login($coach);
         $request->session()->regenerate();

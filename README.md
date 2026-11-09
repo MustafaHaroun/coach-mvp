@@ -45,8 +45,8 @@ Tests that must exist and stay green:
 - `api/tests/Feature/ClientHomeTest.php`: the personal page (to-do list, sliding expiry, revoking, device codes).
 - `api/tests/Feature/NutritionTest.php` and `AttentionListTest.php`: nutrition logging and averages, and the needs-attention flags.
 - `api/tests/Feature/TargetsAndSuggestionsTest.php` and `ReportsAndMessagesTest.php`: target history, every suggestion rule and safety limit, reports, and scheduled messages.
+- `api/tests/Feature/BillingTest.php`: prices, trial, checkout, seat sync, webhooks, grace period, read-only mode, reminders and account deletion (Stripe is faked, so no network is needed).
 - `api/tests/Feature/CheckInSchedulingTest.php`: weekly check-in requests, reminders and missed check-ins, across time zones.
-- Billing tests are added in phase 5.
 
 ## Client links and weekly check-ins
 
@@ -92,6 +92,36 @@ docker compose exec api php artisan db:seed --class=TargetsDemoSeeder
 ```bash
 docker compose restart queue scheduler
 ```
+
+## Billing (Stripe, CAD)
+
+- **One plan**, configured in [`config/billing.php`](api/config/billing.php) (never hardcoded): C$29/month includes 15 clients, plus C$1.50 per extra client. Annual billing is 10 months for 12. A seat is one non-archived client.
+- **The 14-day trial** needs no card and is tracked in our database. Coaches subscribe through Stripe Checkout (choosing during the trial keeps the remaining trial days) and manage cards, invoices and cancelling in Stripe's customer portal.
+- **Stripe's quantity follows the client count** automatically (`SyncSeats` job, and again before each renewal). Changes are prorated onto the next invoice.
+- **Account status** ([`BillingStatus.php`](api/app/Services/Billing/BillingStatus.php)):
+
+  | State | When |
+  |---|---|
+  | trial | the 14-day free trial |
+  | active | paying |
+  | grace | a payment failed: 7 days to fix it |
+  | read_only | the trial ended without a card, the payment wasn't fixed, or a cancellation took effect |
+
+  While read-only, coaches can view everything, pay, delete clients and log out. Client pages show "temporarily unavailable" (deleting data still works). No check-ins, reminders, scheduled emails or suggestions go out.
+- **`php artisan billing:run`** (hourly) sends trial reminders (3 days before and on the last day), warns paused accounts 7 days and 1 day before deletion, and deletes them after 30 days.
+- **Stripe setup:**
+  - `php artisan billing:sync-prices` creates the product, both tiered prices and the portal configuration from config. Changed amounts create new prices and archive the old ones.
+  - The Stripe dashboard settings are in [docs/deploy-digitalocean.md](docs/deploy-digitalocean.md).
+- **Local testing:**
+  - put Stripe **test** keys in `api/.env`, then run `billing:sync-prices`
+  - forward webhooks with `docker compose --profile stripe up -d stripe` (`STRIPE_WEBHOOK_SECRET` is printed by `stripe listen --print-secret`)
+  - pay with Stripe's test card `4242 4242 4242 4242`
+
+## Backups, deploying, legal pages
+
+- **Nightly encrypted database backups:** pg_dump + age, uploaded to a separate private bucket and kept for 30 days. Setup and restore: [docs/backups.md](docs/backups.md).
+- **Deploying on DigitalOcean** (Droplet + Spaces + managed Postgres): [docs/deploy-digitalocean.md](docs/deploy-digitalocean.md).
+- **Privacy policy and terms:** `/privacy` and `/terms` in the coach app, and a client-focused privacy page at `/c/privacy`. **These are drafts. Have them reviewed by a lawyer** and fill in the bracketed details in [`legal.ts`](coach/src/app/legal/legal.ts) before launch. The intake consent text is in [`Consent.php`](api/app/Support/Consent.php).
 
 ## How data isolation works
 

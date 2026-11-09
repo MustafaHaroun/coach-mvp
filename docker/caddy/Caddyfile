@@ -1,7 +1,7 @@
 # Production web server. Caddy gets and renews the HTTPS certificate automatically
 # and redirects all HTTP to HTTPS.
 #
-#   /api/*, /sanctum/*, /up  -> Laravel (php-fpm)
+#   /api/*, /sanctum/*, /up, /stripe/*  -> Laravel (php-fpm; /stripe/webhook = Stripe webhooks)
 #   /c/*                     -> client pages (Angular, link-based, no login)
 #   everything else          -> coach app (Angular)
 #
@@ -19,12 +19,12 @@
 		-Server
 	}
 
-	# Uploads (progress photos, CSV exports) are capped here and validated again in Laravel.
+	# Uploads (progress photos) are capped here and validated again in Laravel.
 	request_body {
 		max_size 25MB
 	}
 
-	@laravel path /api/* /sanctum/* /up
+	@laravel path /api/* /sanctum/* /up /stripe/*
 	handle @laravel {
 		root * /var/www/api/public
 		rewrite * /index.php

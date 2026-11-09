@@ -39,6 +39,14 @@ type View = 'intake' | 'check-in' | 'delete-my-data';
       }
       @case ('ready') {
         @if (info(); as i) {
+          @if (i.unavailable && view() !== 'delete-my-data') {
+            <section class="card">
+              <p class="eyebrow">{{ i.coach_name }}</p>
+              <h1>Temporarily unavailable</h1>
+              <p>Hi {{ i.client_first_name }}, this page isn't available right now. Please contact your coach.</p>
+              <p class="muted">Your information is safe and hasn't changed.</p>
+            </section>
+          } @else {
           @switch (view()) {
             @case ('intake') {
               @if (i.intake) {
@@ -127,11 +135,13 @@ type View = 'intake' | 'check-in' | 'delete-my-data';
             }
           }
 
+          }
           <footer class="footer">
             <p>Coaching by {{ i.coach_name }}.</p>
             @if (view() !== 'delete-my-data') {
-              <a [routerLink]="[...home(), 'delete-my-data']">Delete my data</a>
+              <a [routerLink]="[...home(), 'delete-my-data']">Delete my data</a> ·
             }
+            <a routerLink="/privacy">Privacy</a>
           </footer>
         }
       }
