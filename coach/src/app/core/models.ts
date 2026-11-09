@@ -171,9 +171,53 @@ export interface Target {
   approved_at: string;
 }
 
+export interface AttentionSettings {
+  missed_check_in_hours: number;
+  weight_stall_kg: number;
+  low_adherence_below: number;
+}
+
+export type AttentionReason = 'missed_check_in' | 'weight_stalled' | 'low_adherence';
+
+export interface AttentionFlag {
+  reason: AttentionReason;
+  since: string;
+  check_in_id: number;
+  can_resend?: boolean;
+  detail: {
+    due_date?: string;
+    hours?: number;
+    status?: string;
+    from_kg?: number;
+    to_kg?: number;
+    from_date?: string;
+    to_date?: string;
+    adherence?: number;
+  };
+}
+
+export interface AttentionRow {
+  client: { id: number; name: string; goal: ClientGoal };
+  flags: AttentionFlag[];
+}
+
+export interface MacroValues {
+  calories: number | null;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+}
+
+export interface NutritionSummary {
+  weeks: { week_start: string; mode: 'day' | 'week'; days_logged: number; average: MacroValues | null }[];
+  daily: ({ date: string } & MacroValues)[];
+  target: Target | null;
+}
+
 export interface CoachingSettings {
   reminder_offsets_hours: number[];
   require_device_code: boolean;
+  attention: AttentionSettings;
   formula: {
     activity_factors: Record<string, number>;
     goal_adjustment_percent: Record<ClientGoal, number>;

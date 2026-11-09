@@ -11,16 +11,20 @@ use App\Enums\Sex;
 use App\Http\Controllers\Controller;
 use App\Mail\DeletionRequested;
 use App\Models\CheckIn;
+use App\Models\Client;
 use App\Models\ClientLink;
 use App\Models\DeletionRequest;
 use App\Models\IntakeResponse;
+use App\Models\NutritionEntry;
 use App\Services\ClientHome;
 use App\Services\ClientLinks;
 use App\Services\DeviceVerification;
+use App\Services\Nutrition;
 use App\Services\NutritionFormula;
 use App\Services\PhotoStorage;
 use App\Support\CheckInForm;
 use App\Support\Consent;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +51,7 @@ class PublicLinkController extends Controller
         private ClientLinks $links,
         private ClientHome $home,
         private DeviceVerification $devices,
+        private Nutrition $nutrition,
     ) {}
 
     public function show(Request $request, string $token): JsonResponse
@@ -68,6 +73,8 @@ class PublicLinkController extends Controller
         if ($link->purpose === LinkPurpose::Home) {
             $data['tasks'] = $this->home->tasks($client);
             $data['next_check_in'] = $this->home->nextCheckInDate($client);
+            $data['plan'] = $this->plan($client);
+            $data['nutrition'] = $this->nutrition->week($client, $this->nutrition->today($client));
         }
 
         if ($this->canDoIntake($link)) {
@@ -241,6 +248,51 @@ class PublicLinkController extends Controller
         ], 201);
     }
 
+    /** Another week of nutrition (e.g. "last week"), for the personal page. */
+    public function nutritionWeek(Request $request, string $token): JsonResponse
+    {
+        $link = $this->resolveHomeOrFail($request, $token);
+        $data = $request->validate(['week' => ['required', 'date']]);
+
+        return response()->json(['data' => $this->nutrition->week($link->client, CarbonImmutable::parse($data['week']))]);
+    }
+
+    /** Saves or corrects a day's totals, or a week's averages. Returns that week. */
+    public function saveNutrition(Request $request, string $token): JsonResponse
+    {
+        $link = $this->resolveHomeOrFail($request, $token);
+        $data = $request->validate([
+            'kind' => ['required', Rule::in([NutritionEntry::DAY, NutritionEntry::WEEK])],
+            'date' => ['required', 'date'],
+            'calories' => ['required', 'integer', 'between:300,10000'],
+            'protein_g' => ['nullable', 'integer', 'between:0,1000'],
+            'carbs_g' => ['nullable', 'integer', 'between:0,2000'],
+            'fat_g' => ['nullable', 'integer', 'between:0,1000'],
+        ], [
+            'calories.between' => 'Calories should be between 300 and 10,000.',
+        ]);
+
+        $date = CarbonImmutable::parse($data['date']);
+        $this->nutrition->save($link->client, $data['kind'], $date, $data);
+
+        return response()->json(['data' => $this->nutrition->week($link->client, $date)], 201);
+    }
+
+    /** Removes a day or a weekly average (e.g. to switch back to logging day by day). */
+    public function deleteNutrition(Request $request, string $token): JsonResponse
+    {
+        $link = $this->resolveHomeOrFail($request, $token);
+        $data = $request->validate([
+            'kind' => ['required', Rule::in([NutritionEntry::DAY, NutritionEntry::WEEK])],
+            'date' => ['required', 'date'],
+        ]);
+
+        $date = CarbonImmutable::parse($data['date']);
+        $this->nutrition->delete($link->client, $data['kind'], $date);
+
+        return response()->json(['data' => $this->nutrition->week($link->client, $date)]);
+    }
+
     /** Emails a 6-digit code to the client (home links, when the coach requires device codes). */
     public function sendDeviceCode(string $token): JsonResponse
     {
@@ -284,6 +336,35 @@ class PublicLinkController extends Controller
         }
 
         return $link;
+    }
+
+    /** Nutrition lives on the personal page only. */
+    private function resolveHomeOrFail(Request $request, string $token): ClientLink
+    {
+        $link = $this->resolveOrFail($request, $token);
+        abort_unless($link->purpose === LinkPurpose::Home, 404, 'This link is not valid.');
+
+        return $link;
+    }
+
+    /**
+     * "My plan": the client's goal and the targets the coach approved.
+     * Coach notes are never included.
+     */
+    private function plan(Client $client): array
+    {
+        $target = $client->currentTarget()->withoutGlobalScopes()->first();
+
+        return [
+            'goal' => $client->goal,
+            'target' => $target ? [
+                'calories' => $target->calories,
+                'protein_g' => $target->protein_g,
+                'carbs_g' => $target->carbs_g,
+                'fat_g' => $target->fat_g,
+                'since' => $target->approved_at->toDateString(),
+            ] : null,
+        ];
     }
 
     private function resolveHomeForDeviceCheck(string $token): ClientLink

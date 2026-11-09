@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AttentionController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\CheckInFormController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Api\ClientPageController;
 use App\Http\Controllers\Api\CoachingSettingsController;
 use App\Http\Controllers\Api\DeletionRequestController;
 use App\Http\Controllers\Api\IntakeController;
+use App\Http\Controllers\Api\NutritionController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\PublicLinkController;
 use Illuminate\Support\Facades\Route;
@@ -50,6 +52,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('clients/{client}/check-ins', [CheckInController::class, 'forClient']);
     Route::post('clients/{client}/check-ins', [CheckInController::class, 'sendNow']);
 
+    Route::get('clients/{client}/nutrition', [NutritionController::class, 'show']);
+
+    Route::get('attention', [AttentionController::class, 'index']);
+    Route::post('attention/{client}/handled', [AttentionController::class, 'handled']);
+
     Route::get('check-ins', [CheckInController::class, 'index']);
     Route::get('check-ins/{checkIn}', [CheckInController::class, 'show']);
     Route::post('check-ins/{checkIn}/review', [CheckInController::class, 'review']);
@@ -69,12 +76,15 @@ Route::prefix('public/links/{token}')
     ->middleware('throttle:public')
     ->group(function () {
         Route::get('/', [PublicLinkController::class, 'show']);
+        Route::get('nutrition', [PublicLinkController::class, 'nutritionWeek']);
 
         Route::middleware('throttle:public-write')->group(function () {
             Route::post('intake', [PublicLinkController::class, 'submitIntake']);
             Route::post('check-in/photos', [PublicLinkController::class, 'uploadPhoto']);
             Route::post('check-in', [PublicLinkController::class, 'submitCheckIn']);
             Route::post('deletion-request', [PublicLinkController::class, 'requestDeletion']);
+            Route::post('nutrition', [PublicLinkController::class, 'saveNutrition']);
+            Route::delete('nutrition', [PublicLinkController::class, 'deleteNutrition']);
             Route::post('device-code', [PublicLinkController::class, 'sendDeviceCode']);
             Route::post('verify-device', [PublicLinkController::class, 'verifyDevice']);
         });

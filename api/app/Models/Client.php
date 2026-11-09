@@ -98,6 +98,11 @@ class Client extends Model
         return $this->hasMany(Photo::class);
     }
 
+    public function nutritionEntries(): HasMany
+    {
+        return $this->hasMany(NutritionEntry::class);
+    }
+
     public function deletionRequests(): HasMany
     {
         return $this->hasMany(DeletionRequest::class);

@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -11,7 +11,7 @@ import { WeightChart } from '../shared/weight-chart';
 
 @Component({
   selector: 'app-check-in-detail',
-  imports: [RouterLink, DatePipe, FormsModule, WeightChart],
+  imports: [RouterLink, DatePipe, DecimalPipe, FormsModule, WeightChart],
   template: `
     <p><a routerLink="/inbox">&larr; Inbox</a></p>
 
@@ -80,6 +80,24 @@ import { WeightChart } from '../shared/weight-chart';
           <p class="notes">{{ c.notes || 'No notes.' }}</p>
         </section>
       }
+
+      <section class="card section">
+        <h2>Nutrition the week before</h2>
+        @if (d.nutrition; as n) {
+          <p class="nutrition">
+            <strong>{{ n.calories | number }} kcal</strong> average
+            @if (d.target) { <span class="muted">(target {{ d.target.calories | number }})</span> }
+            @if (n.protein_g) { · {{ n.protein_g }} g protein }
+            @if (n.carbs_g) { · {{ n.carbs_g }} g carbs }
+            @if (n.fat_g) { · {{ n.fat_g }} g fat }
+          </p>
+          <p class="muted small-note">
+            {{ n.source === 'days' ? n.days_logged + ' of 7 days logged' : 'From a weekly average' }}, the 7 days up to the check-in.
+          </p>
+        } @else {
+          <p class="muted">Nothing logged in the 7 days up to this check-in.</p>
+        }
+      </section>
 
       <section class="card section">
         <h2>Weight trend</h2>
@@ -206,6 +224,13 @@ import { WeightChart } from '../shared/weight-chart';
     }
     .compare select {
       width: auto;
+    }
+    .nutrition {
+      margin: 0 0 4px;
+    }
+    .small-note {
+      margin: 0;
+      font-size: 0.88rem;
     }
     .answers {
       display: grid;

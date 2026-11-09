@@ -1,4 +1,5 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { clearDraft, draftKey, loadDraft, saveDraft } from '../core/draft';
@@ -17,13 +18,25 @@ type PhotoState = 'empty' | 'uploading' | 'done' | 'error';
  */
 @Component({
   selector: 'app-check-in-form',
-  imports: [FormsModule, DatePipe, NgTemplateOutlet],
+  imports: [FormsModule, DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink],
   template: `
     <header class="intro">
       <p class="eyebrow">{{ info().coach_name }}</p>
       <h1>Weekly check-in</h1>
       <p class="muted">Hi {{ info().client_first_name }}! Week of {{ info().check_in!.due_date | date: 'EEEE d MMMM' }}.</p>
     </header>
+
+    @if (info().nutrition; as n) {
+      <p class="card nutrition-line">
+        @if (n.average?.calories) {
+          Your nutrition this week: <strong>{{ n.average!.calories | number }} kcal</strong> average
+          @if (n.mode === 'day') { ({{ n.days_logged }} of 7 days logged) }.
+        } @else {
+          No nutrition logged this week yet.
+        }
+        <a [routerLink]="['/h', token()]">Log missing days</a>
+      </p>
+    }
 
     <form class="card" (input)="persist()" (change)="persist()" (ngSubmit)="submit()" novalidate>
       @for (f of fields(); track f.id) {
@@ -136,6 +149,14 @@ type PhotoState = 'empty' | 'uploading' | 'done' | 'error';
     </ng-template>
   `,
   styles: `
+    .nutrition-line {
+      font-size: 0.95rem;
+      margin-bottom: 16px;
+    }
+    .nutrition-line a {
+      display: inline-block;
+      margin-left: 4px;
+    }
     .hint {
       display: block;
       font-weight: 400;

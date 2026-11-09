@@ -56,6 +56,8 @@ class DataIsolationTest extends TestCase
             'page status' => ['GET', '/api/clients/{id}/page'],
             'page link' => ['POST', '/api/clients/{id}/page-link'],
             'revoke links' => ['POST', '/api/clients/{id}/revoke-links'],
+            'nutrition' => ['GET', '/api/clients/{id}/nutrition'],
+            'mark attention handled' => ['POST', '/api/attention/{id}/handled'],
         ];
     }
 
@@ -156,6 +158,7 @@ class DataIsolationTest extends TestCase
                 'name' => 'Renamed',
                 'email' => 'private@example.com',
                 'goal' => 'maintain',
+                'reason' => 'low_adherence',
             ])
             ->assertSuccessful();
     }

@@ -43,6 +43,7 @@ Tests that must exist and stay green:
 - `api/tests/Feature/DataIsolationTest.php`: one coach can never read or change another coach's data. **Add every new coach endpoint to `clientRoutes()` or `otherRoutes()`.**
 - `api/tests/Feature/ClientLinkSecurityTest.php`: client link tokens (hash-only storage, expiry, revocation, one purpose, rate limiting).
 - `api/tests/Feature/ClientHomeTest.php`: the personal page (to-do list, sliding expiry, revoking, device codes).
+- `api/tests/Feature/NutritionTest.php` and `AttentionListTest.php`: nutrition logging and averages, and the needs-attention flags.
 - `api/tests/Feature/CheckInSchedulingTest.php`: weekly check-in requests, reminders and missed check-ins, across time zones.
 - Billing tests are added in phase 5.
 
@@ -55,6 +56,18 @@ Tests that must exist and stay green:
 - To try it locally, set a client's check-in day to today, then run `docker compose exec api php artisan checkins:run` and open the email in Mailpit.
 - **Check-in form builder** (Settings → Check-in form): each coach picks the fields clients fill in. They can switch built-in fields on or off (weight is always on), reorder them, or add their own number, 1–10, yes/no, choice and text questions. The form is defined in [`app/Support/CheckInForm.php`](api/app/Support/CheckInForm.php). Each check-in stores a copy of the form it was sent with, so editing the form never changes check-ins already sent. Answers to custom questions are stored encrypted in `check_ins.answers`.
 - Photos are resized on the phone, then decoded and re-encoded on the server, which removes location data. They're stored under `coaches/<id>/clients/<id>/`. The coach app only ever gets 10-minute signed URLs.
+
+## Nutrition and the needs-attention list
+
+- Clients log calories (required) and protein, carbs and fat (optional) on their personal page, day by day or as one weekly average. They copy the totals from their own tracking app. They can log or correct the last 14 days. Weeks run Monday to Sunday in the client's time zone. A week's number is its weekly average if there is one, otherwise the mean of the days logged.
+- Clients also see **My plan**: their goal and the targets the coach approved (never the coach's notes).
+- The coach sees 4 weeks of averages against the target on the client page, and the 7 days up to each check-in in the check-in review.
+- The coach's home screen is the **needs-attention list**: missed check-ins (default: unanswered after 48 h), stalled weight (default: under 0.3 kg in the right direction over 2 weeks, for fat-loss and muscle-gain clients) and low adherence (default: below 6/10). Thresholds are per coach. "Mark as handled" hides a flag until newer data arrives. See [`AttentionList.php`](api/app/Services/AttentionList.php).
+- Demo data for this can be added to an existing local database without wiping anything:
+
+```bash
+docker compose exec api php artisan db:seed --class=NutritionAttentionDemoSeeder
+```
 
 ## How data isolation works
 

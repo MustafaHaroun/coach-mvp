@@ -39,6 +39,35 @@ export interface Task {
   done_at?: string;
 }
 
+export interface Macros {
+  calories: number;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+}
+
+export interface NutritionDay extends Partial<Macros> {
+  date: string;
+  logged: boolean;
+  editable: boolean;
+}
+
+/** One Monday-to-Sunday week of logged nutrition. */
+export interface NutritionWeek {
+  week_start: string;
+  mode: 'day' | 'week';
+  days: NutritionDay[];
+  weekly: Macros | null;
+  weekly_editable: boolean;
+  days_logged: number;
+  average: (Omit<Macros, 'calories'> & { calories: number | null }) | null;
+}
+
+export interface Plan {
+  goal: 'lose_fat' | 'maintain' | 'build_muscle';
+  target: (Macros & { since: string }) | null;
+}
+
 export interface LinkInfo {
   purpose: Purpose;
   coach_name: string;
@@ -50,6 +79,8 @@ export interface LinkInfo {
   /** Personal page only. */
   tasks?: Task[];
   next_check_in?: string | null;
+  plan?: Plan;
+  nutrition?: NutritionWeek;
   intake?: {
     goal: string;
     consent: { version: string; paragraphs: string[] };
@@ -112,6 +143,29 @@ export class LinkService {
 
   requestDeletion(token: string): Promise<unknown> {
     return this.call(() => this.http.post(`${this.base(token)}/deletion-request`, {}, this.options()));
+  }
+
+  nutritionWeek(token: string, weekStart: string): Promise<NutritionWeek> {
+    return this.call(() =>
+      this.http
+        .get<{ data: NutritionWeek }>(`${this.base(token)}/nutrition`, { ...this.options(), params: { week: weekStart } })
+        .pipe(map((r) => r.data)),
+    );
+  }
+
+  /** Saves a day's totals or a weekly average; returns the updated week. */
+  saveNutrition(token: string, body: { kind: 'day' | 'week'; date: string } & Partial<Macros>): Promise<NutritionWeek> {
+    return this.call(() =>
+      this.http.post<{ data: NutritionWeek }>(`${this.base(token)}/nutrition`, body, this.options()).pipe(map((r) => r.data)),
+    );
+  }
+
+  deleteNutrition(token: string, kind: 'day' | 'week', date: string): Promise<NutritionWeek> {
+    return this.call(() =>
+      this.http
+        .delete<{ data: NutritionWeek }>(`${this.base(token)}/nutrition`, { ...this.options(), body: { kind, date } })
+        .pipe(map((r) => r.data)),
+    );
   }
 
   /** Emails the client a 6-digit code. Returns the message to show ("We sent a code to j•••@…"). */

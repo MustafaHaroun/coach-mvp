@@ -31,6 +31,24 @@ import { ACTIVITY_LABELS, CoachingSettings, GOAL_LABELS } from '../core/models';
           }
         </div>
 
+        <h2>Needs attention</h2>
+        <p class="muted">When to flag a client on your home screen.</p>
+        <div class="row">
+          <label class="field">
+            <span>Missed check-in after (hours)</span>
+            <input type="number" min="1" max="336" [(ngModel)]="s.attention.missed_check_in_hours" name="att_missed" />
+          </label>
+          <label class="field">
+            <span>Weight stalled: less than (kg in 2 weeks)</span>
+            <input type="number" min="0" max="5" step="0.1" [(ngModel)]="s.attention.weight_stall_kg" name="att_stall" />
+          </label>
+          <label class="field">
+            <span>Low adherence: below (out of 10)</span>
+            <input type="number" min="1" max="10" [(ngModel)]="s.attention.low_adherence_below" name="att_adh" />
+          </label>
+        </div>
+        <p class="muted small-print">Weight is only checked for clients whose goal is to lose fat or build muscle.</p>
+
         <h2>Client privacy</h2>
         <label class="checkbox">
           <input type="checkbox" [(ngModel)]="s.require_device_code" name="require_device_code" />
@@ -93,6 +111,10 @@ import { ACTIVITY_LABELS, CoachingSettings, GOAL_LABELS } from '../core/models';
     }
     h2:not(:first-child) {
       margin-top: 24px;
+    }
+    .small-print {
+      font-size: 0.88rem;
+      margin-top: -8px;
     }
     .d-block {
       display: block;

@@ -6,6 +6,8 @@ import { CheckInForm } from './check-in-form';
 import { DeleteRequest } from './delete-request';
 import { IntakeForm } from './intake-form';
 import { InvalidLink } from './invalid-link';
+import { NutritionCard } from './nutrition-card';
+import { PlanCard } from './plan-card';
 import { VerifyDevice } from './verify-device';
 
 type View = 'intake' | 'check-in' | 'delete-my-data';
@@ -16,7 +18,7 @@ type View = 'intake' | 'check-in' | 'delete-my-data';
  */
 @Component({
   selector: 'app-home-page',
-  imports: [DatePipe, NgTemplateOutlet, RouterLink, IntakeForm, CheckInForm, DeleteRequest, InvalidLink, VerifyDevice],
+  imports: [DatePipe, NgTemplateOutlet, RouterLink, IntakeForm, CheckInForm, DeleteRequest, InvalidLink, VerifyDevice, PlanCard, NutritionCard],
   template: `
     @switch (state()) {
       @case ('loading') {
@@ -92,6 +94,13 @@ type View = 'intake' | 'check-in' | 'delete-my-data';
 
               @if (i.next_check_in && !hasOpenCheckIn()) {
                 <p class="muted next">Next check-in: <strong>{{ i.next_check_in | date: 'EEEE d MMMM' }}</strong>. We'll email you.</p>
+              }
+
+              @if (i.plan) {
+                <div class="block"><app-plan-card [plan]="i.plan" /></div>
+              }
+              @if (i.nutrition) {
+                <div class="block"><app-nutrition-card [token]="token()" [week]="i.nutrition" [target]="i.plan?.target ?? null" /></div>
               }
 
               @if (done().length) {
@@ -208,6 +217,9 @@ type View = 'intake' | 'check-in' | 'delete-my-data';
     }
     .next {
       margin: 12px 0 0;
+    }
+    .block {
+      margin-top: 24px;
     }
     .notice {
       background: color-mix(in srgb, var(--accent) 15%, var(--surface));

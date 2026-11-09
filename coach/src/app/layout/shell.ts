@@ -8,10 +8,11 @@ import { AuthService } from '../core/auth.service';
   template: `
     <header class="topbar">
       <div class="topbar__inner">
-        <a class="topbar__brand" routerLink="/inbox">
+        <a class="topbar__brand" routerLink="/home">
           {{ auth.coach()?.business_name || 'Coach MVP' }}
         </a>
         <nav class="topbar__nav">
+          <a routerLink="/home" routerLinkActive="is-active">Home</a>
           <a routerLink="/inbox" routerLinkActive="is-active">Inbox</a>
           <a routerLink="/clients" routerLinkActive="is-active">Clients</a>
           <a routerLink="/settings" routerLinkActive="is-active">Settings</a>

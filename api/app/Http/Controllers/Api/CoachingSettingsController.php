@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\AttentionList;
 use App\Services\NutritionFormula;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,10 @@ class CoachingSettingsController extends Controller
             'reminder_offsets_hours' => ['present', 'array', 'max:3'],
             'reminder_offsets_hours.*' => ['integer', 'between:1,144', 'distinct'],
             'require_device_code' => ['sometimes', 'boolean'],
+            'attention' => ['sometimes', 'array'],
+            'attention.missed_check_in_hours' => ['required_with:attention', 'integer', 'between:1,336'],
+            'attention.weight_stall_kg' => ['required_with:attention', 'numeric', 'between:0,5'],
+            'attention.low_adherence_below' => ['required_with:attention', 'integer', 'between:1,10'],
             'formula' => ['required', 'array'],
             'formula.activity_factors' => ['required', 'array'],
             'formula.activity_factors.sedentary' => ['required', 'numeric', 'between:1,3'],
@@ -50,6 +55,11 @@ class CoachingSettingsController extends Controller
             'reminder_offsets_hours' => $offsets,
             'formula_settings' => $formula,
             ...(array_key_exists('require_device_code', $data) ? ['require_device_code' => (bool) $data['require_device_code']] : []),
+            ...(isset($data['attention']) ? ['attention_settings' => [
+                'missed_check_in_hours' => (int) $data['attention']['missed_check_in_hours'],
+                'weight_stall_kg' => (float) $data['attention']['weight_stall_kg'],
+                'low_adherence_below' => (int) $data['attention']['low_adherence_below'],
+            ]] : []),
         ]);
 
         return $this->respond($request);
@@ -62,6 +72,7 @@ class CoachingSettingsController extends Controller
         return response()->json(['data' => [
             'reminder_offsets_hours' => $coach->reminderOffsets(),
             'require_device_code' => (bool) $coach->require_device_code,
+            'attention' => AttentionList::settingsFor($coach),
             'formula' => NutritionFormula::settingsFor($coach),
         ]]);
     }

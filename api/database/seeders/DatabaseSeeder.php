@@ -48,6 +48,9 @@ class DatabaseSeeder extends Seeder
         // A new client who filled in the intake form; the coach still has to approve the targets.
         $this->clientWaitingForApproval($coach);
 
+        // Nutrition logs and clients who need attention (Phase 3).
+        $this->call(NutritionAttentionDemoSeeder::class);
+
         // A second coach, so data isolation can be checked by hand too.
         $other = Coach::factory()->create([
             'name' => 'Other Coach',

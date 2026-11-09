@@ -12,6 +12,9 @@ use App\Models\CheckIn;
 use App\Models\Client;
 use App\Services\CheckInScheduler;
 use App\Services\ClientLinks;
+use App\Services\Nutrition;
+use App\Http\Resources\TargetResource;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -48,10 +51,10 @@ class CheckInController extends Controller
      * the client's weight history for the chart, and earlier check-ins with
      * photos for side-by-side comparison.
      */
-    public function show(CheckIn $checkIn): JsonResponse
+    public function show(CheckIn $checkIn, Nutrition $nutrition): JsonResponse
     {
         $this->authorize('view', $checkIn);
-        $checkIn->load(['client:id,name,coach_id', 'photos']);
+        $checkIn->load(['client.coach', 'photos']);
 
         $history = $this->history($checkIn->client);
 
@@ -64,10 +67,17 @@ class CheckInController extends Controller
             ->limit(12)
             ->get();
 
+        // Nutrition logged in the 7 days up to the check-in day.
+        $due = CarbonImmutable::parse($checkIn->due_date->toDateString());
+        $nutritionWeek = $nutrition->rangeAverage($checkIn->client, $due->subDays(6), $due);
+        $target = $checkIn->client->currentTarget;
+
         return response()->json([
             'data' => new CheckInResource($checkIn),
             'weight_history' => $history,
             'compare_with' => CheckInResource::collection($earlierWithPhotos),
+            'nutrition' => $nutritionWeek,
+            'target' => $target ? new TargetResource($target) : null,
         ]);
     }
 

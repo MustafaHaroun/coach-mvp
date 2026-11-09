@@ -2,6 +2,10 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import {
+  AttentionReason,
+  AttentionRow,
+  MacroValues,
+  NutritionSummary,
   CheckIn,
   CheckInSchedule,
   FormField,
@@ -17,6 +21,9 @@ export interface CheckInDetailResponse {
   data: CheckIn;
   weight_history: WeightPoint[];
   compare_with: CheckIn[];
+  /** Nutrition logged in the 7 days up to the check-in day. */
+  nutrition: ({ source: 'days' | 'weekly_average'; days_logged: number } & MacroValues) | null;
+  target: Target | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -66,6 +73,18 @@ export class CheckInsService {
     return this.http
       .post<{ data: { url: string; intake_requested_at: string } }>(`/api/clients/${clientId}/intake-link`, {})
       .pipe(map((r) => r.data));
+  }
+
+  attention(): Observable<AttentionRow[]> {
+    return this.http.get<{ data: AttentionRow[] }>('/api/attention').pipe(map((r) => r.data));
+  }
+
+  markHandled(clientId: number, reason: AttentionReason): Observable<void> {
+    return this.http.post<void>(`/api/attention/${clientId}/handled`, { reason });
+  }
+
+  nutrition(clientId: number): Observable<NutritionSummary> {
+    return this.http.get<{ data: NutritionSummary }>(`/api/clients/${clientId}/nutrition`).pipe(map((r) => r.data));
   }
 
   clientPage(clientId: number): Observable<ClientPageStatus> {

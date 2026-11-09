@@ -24,6 +24,7 @@ class Coach extends Authenticatable
         'formula_settings',
         'check_in_form',
         'require_device_code',
+        'attention_settings',
     ];
 
     // Optional settings; null means "use the defaults".
@@ -32,6 +33,7 @@ class Coach extends Authenticatable
         'formula_settings' => null,
         'check_in_form' => null,
         'require_device_code' => false,
+        'attention_settings' => null,
     ];
 
     protected $hidden = [
@@ -48,6 +50,7 @@ class Coach extends Authenticatable
             'formula_settings' => 'array',
             'check_in_form' => 'array',
             'require_device_code' => 'boolean',
+            'attention_settings' => 'array',
         ];
     }
 
