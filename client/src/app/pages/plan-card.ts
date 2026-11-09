@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, input } from '@angular/core';
-import { Plan } from '../core/link.service';
+import { Component, inject, input, signal } from '@angular/core';
+import { LinkService, Plan, errorMessage } from '../core/link.service';
 
 const GOALS: Record<Plan['goal'], string> = {
   lose_fat: 'Lose fat',
@@ -27,6 +27,19 @@ const GOALS: Record<Plan['goal'], string> = {
         <p class="muted since">Set by your coach on {{ t.since | date: 'd MMMM' }}.</p>
       } @else {
         <p class="muted">Your coach will set your daily targets soon.</p>
+      }
+
+      @if (plan().report; as r) {
+        <div class="report">
+          <div>
+            <strong>Progress report</strong>
+            <span class="muted">{{ r.period_from | date: 'd MMM' }} – {{ r.period_to | date: 'd MMM y' }}</span>
+          </div>
+          <button class="btn btn--secondary" type="button" (click)="download()" [disabled]="busy()">
+            {{ busy() ? 'Opening…' : 'Download PDF' }}
+          </button>
+          @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+        </div>
       }
     </section>
   `,
@@ -65,6 +78,17 @@ const GOALS: Record<Plan['goal'], string> = {
       font-size: 0.85rem;
       color: var(--muted);
     }
+    .report {
+      border-top: 1px solid var(--border);
+      margin-top: 14px;
+      padding-top: 14px;
+      display: grid;
+      gap: 10px;
+    }
+    .report div {
+      display: flex;
+      flex-direction: column;
+    }
     .since {
       font-size: 0.85rem;
       margin: 10px 0 0;
@@ -72,6 +96,23 @@ const GOALS: Record<Plan['goal'], string> = {
   `,
 })
 export class PlanCard {
+  private readonly api = inject(LinkService);
+
   readonly plan = input.required<Plan>();
+  readonly token = input.required<string>();
   readonly goals = GOALS;
+  readonly busy = signal(false);
+  readonly error = signal<string | null>(null);
+
+  async download(): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      window.location.href = await this.api.reportUrl(this.token());
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
 }

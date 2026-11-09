@@ -44,6 +44,7 @@ Tests that must exist and stay green:
 - `api/tests/Feature/ClientLinkSecurityTest.php`: client link tokens (hash-only storage, expiry, revocation, one purpose, rate limiting).
 - `api/tests/Feature/ClientHomeTest.php`: the personal page (to-do list, sliding expiry, revoking, device codes).
 - `api/tests/Feature/NutritionTest.php` and `AttentionListTest.php`: nutrition logging and averages, and the needs-attention flags.
+- `api/tests/Feature/TargetsAndSuggestionsTest.php` and `ReportsAndMessagesTest.php`: target history, every suggestion rule and safety limit, reports, and scheduled messages.
 - `api/tests/Feature/CheckInSchedulingTest.php`: weekly check-in requests, reminders and missed check-ins, across time zones.
 - Billing tests are added in phase 5.
 
@@ -67,6 +68,29 @@ Tests that must exist and stay green:
 
 ```bash
 docker compose exec api php artisan db:seed --class=NutritionAttentionDemoSeeder
+```
+
+## Targets, suggestions, reports and messages
+
+- **Targets** are never edited in place: every change (intake approval, set by hand, approved suggestion) is a new row, so the history is kept. The client sees the latest one on "My plan" and gets a short "Your plan has been updated" email. Coaches can set any numbers by hand.
+- **Suggestions** ([`SuggestionRules.php`](api/app/Services/SuggestionRules.php)) are checked after each check-in, and when a coach saves their suggestion settings. They stay off until the coach sets a minimum for calories and fat, and never go below those minimums. Other safety rules:
+  - nothing within 14 days of a target change
+  - "not moving" rules only fire when adherence averaged 7+
+  - calorie changes come from carbs first, then fat; protein stays the same
+
+  The coach approves (optionally editing the numbers) or dismisses each suggestion.
+- **PDF reports** are built in the background with dompdf ([`ReportBuilder.php`](api/app/Services/ReportBuilder.php), template in `resources/views/reports/`). They're stored privately with the client's files, downloaded through 10-minute signed links, and shown on the client's page only after the coach shares them. Private client notes are never included.
+- **Messages:** saved replies (also insertable when reviewing a check-in), and one-off scheduled emails, sent by `php artisan messages:send` every minute. `{first_name}` and `{coach_name}` are filled in for each client.
+- Demo data for this (a client with a stalled weight, and saved messages) is added without wiping anything:
+
+```bash
+docker compose exec api php artisan db:seed --class=TargetsDemoSeeder
+```
+
+**Restart the background workers after installing PHP packages.** They load code when they start, so a new package isn't visible to them until then:
+
+```bash
+docker compose restart queue scheduler
 ```
 
 ## How data isolation works

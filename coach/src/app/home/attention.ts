@@ -9,6 +9,7 @@ const REASON_LABELS: Record<AttentionReason, string> = {
   missed_check_in: 'Missed check-in',
   weight_stalled: 'Weight stalled',
   low_adherence: 'Low adherence',
+  target_suggestion: 'Target suggestion',
 };
 
 /** The coach's home screen: who needs attention today, and why. */
@@ -19,7 +20,7 @@ const REASON_LABELS: Record<AttentionReason, string> = {
     <div class="page-header">
       <div>
         <h1>Needs attention</h1>
-        <p class="muted">Active clients with a missed check-in, stalled weight or low adherence.</p>
+        <p class="muted">Active clients with a missed check-in, stalled weight, low adherence or a target suggestion.</p>
       </div>
       <a class="btn" routerLink="/inbox">
         Check-in inbox
@@ -72,10 +73,15 @@ const REASON_LABELS: Record<AttentionReason, string> = {
                       @case ('low_adherence') {
                         <a [routerLink]="['/check-ins', f.check_in_id]">Open check-in</a>
                       }
+                      @case ('target_suggestion') {
+                        <a [routerLink]="['/clients', row.client.id]">Review suggestion</a>
+                      }
                     }
-                    <button class="link-button muted-link" type="button" (click)="handled(row, f)" [disabled]="busy()">
-                      Mark as handled
-                    </button>
+                    @if (f.reason !== 'target_suggestion') {
+                      <button class="link-button muted-link" type="button" (click)="handled(row, f)" [disabled]="busy()">
+                        Mark as handled
+                      </button>
+                    }
                   </span>
                 </li>
               }
@@ -142,6 +148,10 @@ const REASON_LABELS: Record<AttentionReason, string> = {
       background: var(--warn-soft);
       color: var(--warn-text);
     }
+    .chip--target_suggestion {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
     .chip--missed_check_in {
       background: var(--danger-soft);
       color: var(--danger);
@@ -204,6 +214,8 @@ export class Attention implements OnInit {
         return `${formatWeight(d.from_kg!, this.units())} → ${formatWeight(d.to_kg!, this.units())} from ${day(d.from_date)} to ${day(d.to_date)}.`;
       case 'low_adherence':
         return `Rated adherence ${d.adherence}/10 on the check-in from ${day(d.due_date)}.`;
+      case 'target_suggestion':
+        return `Suggests ${d.from_calories?.toLocaleString()} → ${d.to_calories?.toLocaleString()} kcal. Waiting for your approval.`;
     }
   }
 

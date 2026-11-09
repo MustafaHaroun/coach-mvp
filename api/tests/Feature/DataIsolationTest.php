@@ -58,6 +58,10 @@ class DataIsolationTest extends TestCase
             'revoke links' => ['POST', '/api/clients/{id}/revoke-links'],
             'nutrition' => ['GET', '/api/clients/{id}/nutrition'],
             'mark attention handled' => ['POST', '/api/attention/{id}/handled'],
+            'targets' => ['GET', '/api/clients/{id}/targets'],
+            'set targets' => ['POST', '/api/clients/{id}/targets'],
+            'reports' => ['GET', '/api/clients/{id}/reports'],
+            'create report' => ['POST', '/api/clients/{id}/reports'],
         ];
     }
 
@@ -70,6 +74,15 @@ class DataIsolationTest extends TestCase
             'check-in resend' => ['checkIn', 'POST', '/api/check-ins/{id}/resend'],
             'approve intake' => ['intake', 'POST', '/api/clients/{client}/intake/{id}/approve'],
             'dismiss deletion request' => ['deletionRequest', 'POST', '/api/deletion-requests/{id}/dismiss'],
+            'approve suggestion' => ['suggestion', 'POST', '/api/suggestions/{id}/approve'],
+            'dismiss suggestion' => ['suggestion', 'POST', '/api/suggestions/{id}/dismiss'],
+            'report' => ['report', 'GET', '/api/reports/{id}'],
+            'download report' => ['report', 'GET', '/api/reports/{id}/download'],
+            'share report' => ['report', 'POST', '/api/reports/{id}/share'],
+            'delete report' => ['report', 'DELETE', '/api/reports/{id}'],
+            'update template' => ['template', 'PUT', '/api/message-templates/{id}'],
+            'delete template' => ['template', 'DELETE', '/api/message-templates/{id}'],
+            'cancel message' => ['message', 'POST', '/api/scheduled-messages/{id}/cancel'],
         ];
     }
 
@@ -87,6 +100,18 @@ class DataIsolationTest extends TestCase
             'deletionRequest' => DeletionRequest::forceCreate([
                 'coach_id' => $this->alice->id, 'client_id' => $this->alicesClient->id,
             ]),
+            'suggestion' => \App\Models\Suggestion::forceCreate([
+                'coach_id' => $this->alice->id, 'client_id' => $this->alicesClient->id, 'rule' => 'fat_loss_stall',
+                'current' => ['calories' => 2000], 'proposed' => ['calories' => 1850, 'protein_g' => 1, 'carbs_g' => 1, 'fat_g' => 1], 'reason' => [],
+            ]),
+            'report' => \App\Models\Report::forceCreate([
+                'coach_id' => $this->alice->id, 'client_id' => $this->alicesClient->id,
+                'period_from' => now()->subWeek(), 'period_to' => now(), 'status' => 'ready', 'path' => 'x.pdf',
+            ]),
+            'template' => \App\Models\MessageTemplate::forceCreate(['coach_id' => $this->alice->id, 'name' => 'A', 'body' => 'Alice private template']),
+            'message' => \App\Models\ScheduledMessage::forceCreate([
+                'coach_id' => $this->alice->id, 'subject' => 'S', 'body' => 'B', 'send_at' => now()->addDay(),
+            ]),
         ];
         $bobsClient = Client::factory()->for($this->bob)->create();
 
@@ -97,13 +122,17 @@ class DataIsolationTest extends TestCase
         );
 
         $this->actingAs($this->bob)
-            ->json($method, $url, ['reply' => 'x', 'calories' => 1, 'protein_g' => 1, 'carbs_g' => 1, 'fat_g' => 1])
-            ->assertNotFound();
+            ->json($method, $url, ['reply' => 'x', 'calories' => 1, 'protein_g' => 1, 'carbs_g' => 1, 'fat_g' => 1, 'name' => 'n', 'body' => 'b'])
+            ->assertNotFound()
+            ->assertDontSee('Alice private template');
 
         Mail::assertNothingQueued();
         $this->assertNull(CheckIn::withoutGlobalScopes()->find($records['checkIn']->id)->reviewed_at);
         $this->assertNull(IntakeResponse::withoutGlobalScopes()->find($records['intake']->id)->approved_at);
         $this->assertNull(DeletionRequest::withoutGlobalScopes()->find($records['deletionRequest']->id)->dismissed_at);
+        $this->assertSame('pending', \App\Models\Suggestion::withoutGlobalScopes()->find($records['suggestion']->id)->status);
+        $this->assertNull(\App\Models\Report::withoutGlobalScopes()->find($records['report']->id)->shared_at);
+        $this->assertSame('scheduled', \App\Models\ScheduledMessage::withoutGlobalScopes()->find($records['message']->id)->status);
     }
 
     public function test_inbox_and_deletion_requests_only_show_own_records(): void
@@ -114,6 +143,15 @@ class DataIsolationTest extends TestCase
         $this->actingAs($this->bob)->getJson('/api/check-ins')->assertOk()->assertJsonCount(0, 'data');
         $this->actingAs($this->bob)->getJson('/api/check-ins?status=reviewed')->assertJsonCount(0, 'data');
         $this->actingAs($this->bob)->getJson('/api/deletion-requests')->assertJsonCount(0, 'data');
+    }
+
+    public function test_templates_and_scheduled_messages_lists_only_show_own(): void
+    {
+        \App\Models\MessageTemplate::forceCreate(['coach_id' => $this->alice->id, 'name' => 'A', 'body' => 'Alice private template']);
+        \App\Models\ScheduledMessage::forceCreate(['coach_id' => $this->alice->id, 'subject' => 'Alice subject', 'body' => 'B', 'send_at' => now()->addDay()]);
+
+        $this->actingAs($this->bob)->getJson('/api/message-templates')->assertJsonCount(0, 'data');
+        $this->actingAs($this->bob)->getJson('/api/scheduled-messages')->assertJsonCount(0, 'data')->assertDontSee('Alice subject');
     }
 
     public function test_coaching_settings_are_per_coach(): void
@@ -159,6 +197,8 @@ class DataIsolationTest extends TestCase
                 'email' => 'private@example.com',
                 'goal' => 'maintain',
                 'reason' => 'low_adherence',
+                'calories' => 2000, 'protein_g' => 150, 'carbs_g' => 200, 'fat_g' => 70,
+                'period' => '4w',
             ])
             ->assertSuccessful();
     }

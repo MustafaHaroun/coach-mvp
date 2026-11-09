@@ -65,6 +65,8 @@ export interface NutritionWeek {
 
 export interface Plan {
   goal: 'lose_fat' | 'maintain' | 'build_muscle';
+  /** The latest progress report the coach shared, if any. */
+  report: { period_from: string; period_to: string } | null;
   target: (Macros & { since: string }) | null;
 }
 
@@ -165,6 +167,13 @@ export class LinkService {
       this.http
         .delete<{ data: NutritionWeek }>(`${this.base(token)}/nutrition`, { ...this.options(), body: { kind, date } })
         .pipe(map((r) => r.data)),
+    );
+  }
+
+  /** A short-lived download link for the latest shared report. */
+  reportUrl(token: string): Promise<string> {
+    return this.call(() =>
+      this.http.get<{ data: { url: string } }>(`${this.base(token)}/report`, this.options()).pipe(map((r) => r.data.url)),
     );
   }
 

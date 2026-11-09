@@ -16,7 +16,7 @@ class TargetResource extends JsonResource
             'protein_g' => $this->protein_g,
             'carbs_g' => $this->carbs_g,
             'fat_g' => $this->fat_g,
-            'source' => $this->source,
+            'source' => $this->source,   // intake | manual | suggestion
             'note' => $this->note,
             'approved_at' => $this->approved_at?->toIso8601String(),
         ];

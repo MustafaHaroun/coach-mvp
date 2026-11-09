@@ -8,10 +8,12 @@ import { CheckInHistory } from './check-in-history';
 import { ClientPageCard } from './client-page-card';
 import { IntakePanel } from './intake-panel';
 import { NutritionPanel } from './nutrition-panel';
+import { ReportsPanel } from './reports-panel';
+import { TargetsPanel } from './targets-panel';
 
 @Component({
   selector: 'app-client-detail',
-  imports: [RouterLink, DatePipe, ClientPageCard, IntakePanel, CheckInHistory, NutritionPanel],
+  imports: [RouterLink, DatePipe, ClientPageCard, IntakePanel, TargetsPanel, CheckInHistory, NutritionPanel, ReportsPanel],
   template: `
     <p><a routerLink="/clients">&larr; All clients</a></p>
 
@@ -62,8 +64,10 @@ import { NutritionPanel } from './nutrition-panel';
 
       <app-client-page-card [client]="c" />
       <app-intake-panel [client]="c" />
+      <app-targets-panel [client]="c" />
       <app-check-in-history [client]="c" />
       <app-nutrition-panel [client]="c" />
+      <app-reports-panel [client]="c" />
 
       <section class="card danger-zone">
         <h2>Delete client</h2>

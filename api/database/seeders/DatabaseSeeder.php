@@ -51,6 +51,9 @@ class DatabaseSeeder extends Seeder
         // Nutrition logs and clients who need attention (Phase 3).
         $this->call(NutritionAttentionDemoSeeder::class);
 
+        // A stalled client and saved messages (Phase 4).
+        $this->call(TargetsDemoSeeder::class);
+
         // A second coach, so data isolation can be checked by hand too.
         $other = Coach::factory()->create([
             'name' => 'Other Coach',

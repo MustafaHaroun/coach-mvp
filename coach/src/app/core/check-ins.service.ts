@@ -2,6 +2,11 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import {
+  Macros,
+  MessageTemplate,
+  Report,
+  ScheduledMessage,
+  TargetsOverview,
   AttentionReason,
   AttentionRow,
   MacroValues,
@@ -85,6 +90,79 @@ export class CheckInsService {
 
   nutrition(clientId: number): Observable<NutritionSummary> {
     return this.http.get<{ data: NutritionSummary }>(`/api/clients/${clientId}/nutrition`).pipe(map((r) => r.data));
+  }
+
+  // --- Targets and suggestions ---
+
+  targets(clientId: number): Observable<TargetsOverview> {
+    return this.http.get<{ data: TargetsOverview }>(`/api/clients/${clientId}/targets`).pipe(map((r) => r.data));
+  }
+
+  setTargets(clientId: number, body: Macros & { note: string | null }): Observable<Target> {
+    return this.http.post<{ data: Target }>(`/api/clients/${clientId}/targets`, body).pipe(map((r) => r.data));
+  }
+
+  approveSuggestion(id: number, body?: Macros & { note: string | null }): Observable<Target> {
+    return this.http.post<{ data: Target }>(`/api/suggestions/${id}/approve`, body ?? {}).pipe(map((r) => r.data));
+  }
+
+  dismissSuggestion(id: number): Observable<unknown> {
+    return this.http.post(`/api/suggestions/${id}/dismiss`, {});
+  }
+
+  // --- Reports ---
+
+  reports(clientId: number): Observable<Report[]> {
+    return this.http.get<{ data: Report[] }>(`/api/clients/${clientId}/reports`).pipe(map((r) => r.data));
+  }
+
+  createReport(clientId: number, body: { period: string; from?: string; to?: string; summary: string | null }): Observable<Report> {
+    return this.http.post<{ data: Report }>(`/api/clients/${clientId}/reports`, body).pipe(map((r) => r.data));
+  }
+
+  report(id: number): Observable<Report> {
+    return this.http.get<{ data: Report }>(`/api/reports/${id}`).pipe(map((r) => r.data));
+  }
+
+  reportDownloadUrl(id: number): Observable<string> {
+    return this.http.get<{ data: { url: string } }>(`/api/reports/${id}/download`).pipe(map((r) => r.data.url));
+  }
+
+  shareReport(id: number, share: boolean): Observable<Report> {
+    return this.http.post<{ data: Report }>(`/api/reports/${id}/${share ? 'share' : 'unshare'}`, {}).pipe(map((r) => r.data));
+  }
+
+  deleteReport(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/reports/${id}`);
+  }
+
+  // --- Messages ---
+
+  templates(): Observable<MessageTemplate[]> {
+    return this.http.get<{ data: MessageTemplate[] }>('/api/message-templates').pipe(map((r) => r.data));
+  }
+
+  saveTemplate(t: { id?: number; name: string; body: string }): Observable<MessageTemplate> {
+    const req = t.id
+      ? this.http.put<{ data: MessageTemplate }>(`/api/message-templates/${t.id}`, t)
+      : this.http.post<{ data: MessageTemplate }>('/api/message-templates', t);
+    return req.pipe(map((r) => r.data));
+  }
+
+  deleteTemplate(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/message-templates/${id}`);
+  }
+
+  scheduledMessages(): Observable<ScheduledMessage[]> {
+    return this.http.get<{ data: ScheduledMessage[] }>('/api/scheduled-messages').pipe(map((r) => r.data));
+  }
+
+  scheduleMessage(body: { subject: string; body: string; send_at: string; client_ids: number[] }): Observable<ScheduledMessage> {
+    return this.http.post<{ data: ScheduledMessage }>('/api/scheduled-messages', body).pipe(map((r) => r.data));
+  }
+
+  cancelMessage(id: number): Observable<ScheduledMessage> {
+    return this.http.post<{ data: ScheduledMessage }>(`/api/scheduled-messages/${id}/cancel`, {}).pipe(map((r) => r.data));
   }
 
   clientPage(clientId: number): Observable<ClientPageStatus> {

@@ -177,7 +177,7 @@ export interface AttentionSettings {
   low_adherence_below: number;
 }
 
-export type AttentionReason = 'missed_check_in' | 'weight_stalled' | 'low_adherence';
+export type AttentionReason = 'missed_check_in' | 'weight_stalled' | 'low_adherence' | 'target_suggestion';
 
 export interface AttentionFlag {
   reason: AttentionReason;
@@ -193,6 +193,9 @@ export interface AttentionFlag {
     from_date?: string;
     to_date?: string;
     adherence?: number;
+    from_calories?: number;
+    to_calories?: number;
+    rule?: string;
   };
 }
 
@@ -214,10 +217,86 @@ export interface NutritionSummary {
   target: Target | null;
 }
 
+export interface Macros {
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+}
+
+export type SuggestionRuleName = 'fat_loss_stall' | 'fat_loss_fast' | 'gain_stall' | 'gain_fast';
+
+export interface Suggestion {
+  id: number;
+  rule: SuggestionRuleName;
+  status: 'pending' | 'approved' | 'dismissed' | 'superseded';
+  current: Macros;
+  proposed: Macros;
+  reason: {
+    from_kg: number;
+    to_kg: number;
+    from_date: string;
+    to_date: string;
+    change_kg: number;
+    pct_per_week: number;
+    avg_adherence: number | null;
+    goal: ClientGoal;
+  };
+  hit_minimum: boolean;
+  check_in_id: number | null;
+  created_at: string;
+}
+
+export interface TargetsOverview {
+  current: Target | null;
+  history: Target[];
+  suggestion: Suggestion | null;
+  minimums_set: boolean;
+}
+
+export interface Report {
+  id: number;
+  period_from: string;
+  period_to: string;
+  summary: string | null;
+  status: 'queued' | 'ready' | 'failed';
+  size_bytes: number | null;
+  shared_at: string | null;
+  created_at: string;
+}
+
+export interface MessageTemplate {
+  id: number;
+  name: string;
+  body: string;
+}
+
+export interface ScheduledMessage {
+  id: number;
+  subject: string;
+  body: string;
+  send_at: string;
+  status: 'scheduled' | 'sent' | 'cancelled';
+  sent_at: string | null;
+  recipients: { id: number; name: string }[];
+}
+
+export interface SuggestionRuleSettings {
+  enabled: boolean;
+  calories: number;
+  max_loss_kg?: number;
+  min_gain_kg?: number;
+  min_adherence?: number;
+  max_pct_per_week?: number;
+}
+
 export interface CoachingSettings {
   reminder_offsets_hours: number[];
   require_device_code: boolean;
   attention: AttentionSettings;
+  min_calories: number | null;
+  min_fat_g: number | null;
+  suggestion_rules: Record<SuggestionRuleName, SuggestionRuleSettings>;
   formula: {
     activity_factors: Record<string, number>;
     goal_adjustment_percent: Record<ClientGoal, number>;

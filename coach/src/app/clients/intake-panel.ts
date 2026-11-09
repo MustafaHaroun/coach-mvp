@@ -102,17 +102,8 @@ import { formatLength, formatWeight } from '../core/units';
         }
       }
 
-      @if (target(); as t) {
-        <div class="target">
-          <h3>Current targets</h3>
-          <p class="target__numbers">
-            <strong>{{ t.calories }}</strong> kcal ·
-            <strong>{{ t.protein_g }}</strong> g protein ·
-            <strong>{{ t.carbs_g }}</strong> g carbs ·
-            <strong>{{ t.fat_g }}</strong> g fat
-          </p>
-          <p class="muted">Approved {{ t.approved_at | date: 'd MMM y' }}@if (t.note) { · {{ t.note }} }</p>
-        </div>
+      @if (intake()?.approved_at) {
+        <p class="muted">Starting targets approved {{ intake()!.approved_at | date: 'd MMM y' }}. See Targets below.</p>
       }
     </section>
   `,

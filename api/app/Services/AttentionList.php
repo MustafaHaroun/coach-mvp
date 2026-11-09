@@ -9,6 +9,7 @@ use App\Models\AttentionDismissal;
 use App\Models\CheckIn;
 use App\Models\Client;
 use App\Models\Coach;
+use App\Models\Suggestion;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -60,13 +61,19 @@ class AttentionList
             ->get()
             ->groupBy('client_id');
 
+        $suggestions = Suggestion::withoutGlobalScopes()
+            ->whereIn('client_id', $clients->pluck('id'))
+            ->where('status', 'pending')
+            ->get()
+            ->keyBy('client_id');
+
         $dismissals = AttentionDismissal::withoutGlobalScopes()
             ->whereIn('client_id', $clients->pluck('id'))
             ->get()
             ->groupBy('client_id');
 
         return $clients
-            ->map(function (Client $client) use ($checkIns, $dismissals, $settings, $now) {
+            ->map(function (Client $client) use ($checkIns, $dismissals, $suggestions, $settings, $now) {
                 $history = $checkIns->get($client->id, collect());
                 $dismissed = $dismissals->get($client->id, collect())->keyBy('reason');
 
@@ -81,6 +88,20 @@ class AttentionList
                         && $d->dismissed_at->gte($flag['since']))
                     ->map(fn (array $flag) => [...$flag, 'since' => $flag['since']->toIso8601String()])
                     ->values();
+
+                // A suggestion waiting for approval (approve or dismiss it on the client page).
+                if ($s = $suggestions->get($client->id)) {
+                    $flags->push([
+                        'reason' => 'target_suggestion',
+                        'since' => $s->created_at->toIso8601String(),
+                        'check_in_id' => $s->check_in_id,
+                        'detail' => [
+                            'from_calories' => $s->current['calories'],
+                            'to_calories' => $s->proposed['calories'],
+                            'rule' => $s->rule,
+                        ],
+                    ]);
+                }
 
                 return $flags->isEmpty() ? null : [
                     'client' => ['id' => $client->id, 'name' => $client->name, 'goal' => $client->goal],

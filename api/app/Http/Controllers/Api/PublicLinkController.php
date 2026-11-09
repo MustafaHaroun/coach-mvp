@@ -16,12 +16,14 @@ use App\Models\ClientLink;
 use App\Models\DeletionRequest;
 use App\Models\IntakeResponse;
 use App\Models\NutritionEntry;
+use App\Models\Report;
 use App\Services\ClientHome;
 use App\Services\ClientLinks;
 use App\Services\DeviceVerification;
 use App\Services\Nutrition;
 use App\Services\NutritionFormula;
 use App\Services\PhotoStorage;
+use App\Services\SuggestionRules;
 use App\Support\CheckInForm;
 use App\Support\Consent;
 use Carbon\CarbonImmutable;
@@ -225,6 +227,9 @@ class PublicLinkController extends Controller
             $this->links->revoke($link->client, LinkPurpose::CheckIn, $checkIn);
         });
 
+        // A rule may now propose a calorie change for the coach to review.
+        app(SuggestionRules::class)->evaluate($link->client, $checkIn->fresh());
+
         return response()->json(['message' => 'Check-in sent. Thank you!'], 201);
     }
 
@@ -293,6 +298,25 @@ class PublicLinkController extends Controller
         return response()->json(['data' => $this->nutrition->week($link->client, $date)]);
     }
 
+    /** A 10-minute download link for the latest report the coach shared. */
+    public function downloadReport(Request $request, string $token): JsonResponse
+    {
+        $link = $this->resolveHomeOrFail($request, $token);
+        $report = $this->sharedReport($link->client) ?? abort(404, 'No report has been shared with you yet.');
+
+        return response()->json(['data' => ['url' => $report->downloadUrl()]]);
+    }
+
+    private function sharedReport(Client $client): ?Report
+    {
+        return Report::withoutGlobalScopes()
+            ->where('client_id', $client->id)
+            ->where('status', 'ready')
+            ->whereNotNull('shared_at')
+            ->latest('shared_at')
+            ->first();
+    }
+
     /** Emails a 6-digit code to the client (home links, when the coach requires device codes). */
     public function sendDeviceCode(string $token): JsonResponse
     {
@@ -355,8 +379,15 @@ class PublicLinkController extends Controller
     {
         $target = $client->currentTarget()->withoutGlobalScopes()->first();
 
+        $report = $this->sharedReport($client);
+
         return [
             'goal' => $client->goal,
+            // The latest report the coach shared (download via GET .../report).
+            'report' => $report ? [
+                'period_from' => $report->period_from->toDateString(),
+                'period_to' => $report->period_to->toDateString(),
+            ] : null,
             'target' => $target ? [
                 'calories' => $target->calories,
                 'protein_g' => $target->protein_g,

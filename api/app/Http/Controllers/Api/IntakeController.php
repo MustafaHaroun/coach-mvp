@@ -13,6 +13,7 @@ use App\Models\IntakeResponse;
 use App\Models\Target;
 use App\Services\ClientHome;
 use App\Services\ClientLinks;
+use App\Services\Targets;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +71,7 @@ class IntakeController extends Controller
      * The coach approves the suggested targets (possibly changed). Only now
      * does the client get targets they can see.
      */
-    public function approve(Request $request, Client $client, IntakeResponse $intake): JsonResponse
+    public function approve(Request $request, Client $client, IntakeResponse $intake, Targets $targets): JsonResponse
     {
         $this->authorize('update', $client);
         abort_unless($intake->client_id === $client->id, 404);
@@ -84,22 +85,8 @@ class IntakeController extends Controller
             'note' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $target = DB::transaction(function () use ($client, $intake, $data) {
-            $target = Target::create([
-                ...$data,
-                'client_id' => $client->id,
-                'source' => 'intake',
-                'approved_at' => now(),
-            ]);
-
-            $intake->update(['approved_at' => now()]);
-
-            if ($client->status === ClientStatus::Onboarding) {
-                $client->update(['status' => ClientStatus::Active]);
-            }
-
-            return $target;
-        });
+        $intake->update(['approved_at' => now()]);
+        $target = $targets->set($client, $data, 'intake', $data['note'] ?? null);
 
         return response()->json(['data' => new TargetResource($target)], 201);
     }

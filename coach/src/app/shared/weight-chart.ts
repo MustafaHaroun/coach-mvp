@@ -97,7 +97,13 @@ export class WeightChart implements OnDestroy {
           },
           scales: {
             x: { ticks: { color: muted }, grid: { display: false } },
-            y: { ticks: { color: muted, callback: (v) => `${v} ${unit}` }, grid: { color: border } },
+            // At least ±1 kg (or lb) around the data, so a 0.1 change doesn't look dramatic.
+            y: {
+              suggestedMin: Math.floor(Math.min(...points.map((p) => weightValue(p.weight_kg, units)))) - 1,
+              suggestedMax: Math.ceil(Math.max(...points.map((p) => weightValue(p.weight_kg, units)))) + 1,
+              ticks: { color: muted, maxTicksLimit: 6, callback: (v) => `${v} ${unit}` },
+              grid: { color: border },
+            },
           },
         },
       });

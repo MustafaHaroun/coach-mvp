@@ -49,6 +49,52 @@ import { ACTIVITY_LABELS, CoachingSettings, GOAL_LABELS } from '../core/models';
         </div>
         <p class="muted small-print">Weight is only checked for clients whose goal is to lose fat or build muscle.</p>
 
+        <h2>Target suggestions</h2>
+        <p class="muted">
+          After each check-in, simple rules can suggest a calorie change for you to approve. Nothing changes for the client
+          until you approve. Suggestions are off until you set both minimums: they never go below them. (You can still set
+          any numbers yourself.)
+        </p>
+        <div class="row">
+          <label class="field">
+            <span>Minimum calories</span>
+            <input type="number" min="0" max="10000" [(ngModel)]="s.min_calories" name="min_calories" placeholder="Not set" />
+          </label>
+          <label class="field">
+            <span>Minimum fat (g)</span>
+            <input type="number" min="0" max="1000" [(ngModel)]="s.min_fat_g" name="min_fat_g" placeholder="Not set" />
+          </label>
+        </div>
+        @for (rule of ruleRows; track rule.key) {
+          <div class="rule">
+            <label class="checkbox">
+              <input type="checkbox" [(ngModel)]="s.suggestion_rules[rule.key].enabled" [name]="rule.key + '_on'" />
+              <strong>{{ rule.title }}</strong>
+            </label>
+            <div class="row">
+              @if (rule.key === 'fat_loss_stall') {
+                <label class="field"><span>Lost less than (kg in 2 weeks)</span>
+                  <input type="number" step="0.05" [(ngModel)]="s.suggestion_rules.fat_loss_stall.max_loss_kg" name="fls_kg" /></label>
+              }
+              @if (rule.key === 'gain_stall') {
+                <label class="field"><span>Gained less than (kg in 2 weeks)</span>
+                  <input type="number" step="0.05" [(ngModel)]="s.suggestion_rules.gain_stall.min_gain_kg" name="gs_kg" /></label>
+              }
+              @if (rule.key === 'fat_loss_stall' || rule.key === 'gain_stall') {
+                <label class="field"><span>Only if adherence averaged at least</span>
+                  <input type="number" min="1" max="10" [(ngModel)]="s.suggestion_rules[rule.key].min_adherence" [name]="rule.key + '_adh'" /></label>
+              }
+              @if (rule.key === 'fat_loss_fast' || rule.key === 'gain_fast') {
+                <label class="field"><span>Faster than (% of body weight per week)</span>
+                  <input type="number" step="0.1" [(ngModel)]="s.suggestion_rules[rule.key].max_pct_per_week" [name]="rule.key + '_pct'" /></label>
+              }
+              <label class="field"><span>Suggest a change of (kcal)</span>
+                <input type="number" step="10" [(ngModel)]="s.suggestion_rules[rule.key].calories" [name]="rule.key + '_kcal'" /></label>
+            </div>
+          </div>
+        }
+        <p class="muted small-print">Calorie changes come from carbs first, then fat (never below your fat minimum). Protein stays the same.</p>
+
         <h2>Client privacy</h2>
         <label class="checkbox">
           <input type="checkbox" [(ngModel)]="s.require_device_code" name="require_device_code" />
@@ -116,6 +162,14 @@ import { ACTIVITY_LABELS, CoachingSettings, GOAL_LABELS } from '../core/models';
       font-size: 0.88rem;
       margin-top: -8px;
     }
+    .rule {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      margin-top: 6px;
+    }
+    .rule .checkbox {
+      margin-bottom: 8px;
+    }
     .d-block {
       display: block;
       font-weight: 400;
@@ -138,6 +192,13 @@ export class CoachingSettingsForm implements OnInit {
   readonly activityKeys = Object.keys(ACTIVITY_LABELS);
   readonly goalLabels = GOAL_LABELS;
   readonly goalKeys = Object.keys(GOAL_LABELS) as (keyof typeof GOAL_LABELS)[];
+
+  readonly ruleRows = [
+    { key: 'fat_loss_stall' as const, title: 'Fat loss: weight not moving' },
+    { key: 'fat_loss_fast' as const, title: 'Fat loss: losing too fast' },
+    { key: 'gain_stall' as const, title: 'Muscle gain: weight not moving' },
+    { key: 'gain_fast' as const, title: 'Muscle gain: gaining too fast' },
+  ];
 
   readonly settings = signal<CoachingSettings | null>(null);
   readonly busy = signal(false);

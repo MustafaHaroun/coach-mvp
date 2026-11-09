@@ -15,6 +15,7 @@ import { AuthService } from '../core/auth.service';
           <a routerLink="/home" routerLinkActive="is-active">Home</a>
           <a routerLink="/inbox" routerLinkActive="is-active">Inbox</a>
           <a routerLink="/clients" routerLinkActive="is-active">Clients</a>
+          <a routerLink="/messages" routerLinkActive="is-active">Messages</a>
           <a routerLink="/settings" routerLinkActive="is-active">Settings</a>
           <button class="link-button" type="button" (click)="logout()">Log out</button>
         </nav>

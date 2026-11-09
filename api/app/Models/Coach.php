@@ -25,6 +25,9 @@ class Coach extends Authenticatable
         'check_in_form',
         'require_device_code',
         'attention_settings',
+        'min_calories',
+        'min_fat_g',
+        'suggestion_rules',
     ];
 
     // Optional settings; null means "use the defaults".
@@ -34,6 +37,9 @@ class Coach extends Authenticatable
         'check_in_form' => null,
         'require_device_code' => false,
         'attention_settings' => null,
+        'min_calories' => null,
+        'min_fat_g' => null,
+        'suggestion_rules' => null,
     ];
 
     protected $hidden = [
@@ -51,6 +57,9 @@ class Coach extends Authenticatable
             'check_in_form' => 'array',
             'require_device_code' => 'boolean',
             'attention_settings' => 'array',
+            'suggestion_rules' => 'array',
+            'min_calories' => 'integer',
+            'min_fat_g' => 'integer',
         ];
     }
 

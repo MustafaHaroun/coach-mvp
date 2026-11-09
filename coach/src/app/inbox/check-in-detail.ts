@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { toApiErrors } from '../core/api-errors';
 import { AuthService } from '../core/auth.service';
 import { CheckInDetailResponse, CheckInsService } from '../core/check-ins.service';
-import { CheckIn, POSES, Photo, Pose } from '../core/models';
+import { CheckIn, MessageTemplate, POSES, Photo, Pose, Suggestion } from '../core/models';
 import { formatLength, formatWeight, formatWeightChange } from '../core/units';
 import { WeightChart } from '../shared/weight-chart';
 
@@ -57,6 +57,13 @@ import { WeightChart } from '../shared/weight-chart';
           </div>
         }
       </div>
+
+      @if (suggestion(); as s) {
+        <p class="alert suggestion-note" role="status">
+          A rule suggests changing targets: {{ s.current.calories | number }} → <strong>{{ s.proposed.calories | number }} kcal</strong>.
+          <a [routerLink]="['/clients', c.client?.id]">Review on the client page</a>
+        </p>
+      }
 
       @if (answerList(c); as answers) {
         @if (answers.length) {
@@ -162,6 +169,15 @@ import { WeightChart } from '../shared/weight-chart';
         @if (reviewError()) {
           <p class="alert alert--error" role="alert">{{ reviewError() }}</p>
         }
+        @if (templates().length) {
+          <label class="field saved-replies">
+            <span>Insert saved reply</span>
+            <select [ngModel]="''" (ngModelChange)="insertTemplate($event)">
+              <option value="">—</option>
+              @for (t of templates(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+            </select>
+          </label>
+        }
         <label class="field">
           <span>{{ c.coach_reply ? 'Send another reply' : 'Reply to the client' }} <em>(optional, sent by email)</em></span>
           <textarea rows="5" [(ngModel)]="reply" placeholder="Great week! Let's keep calories the same and…"></textarea>
@@ -227,6 +243,13 @@ import { WeightChart } from '../shared/weight-chart';
     }
     .nutrition {
       margin: 0 0 4px;
+    }
+    .suggestion-note {
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+    .saved-replies select {
+      max-width: 320px;
     }
     .small-note {
       margin: 0;
@@ -311,6 +334,17 @@ export class CheckInDetail implements OnInit {
   reply = '';
 
   readonly units = computed(() => this.auth.coach()?.unit_system ?? 'metric');
+  readonly templates = signal<MessageTemplate[]>([]);
+  readonly suggestion = signal<Suggestion | null>(null);
+
+  /** Adds a saved reply to the reply box, with the client's first name filled in. */
+  insertTemplate(id: string): void {
+    const t = this.templates().find((x) => x.id === +id);
+    if (!t) return;
+    const first = this.detail()?.data.client?.name.split(' ')[0] ?? '';
+    const text = t.body.replaceAll('{first_name}', first).replaceAll('{coach_name}', this.auth.coach()?.business_name || this.auth.coach()?.name || '');
+    this.reply = this.reply ? `${this.reply}\n\n${text}` : text;
+  }
 
   readonly compareTo = computed(() => {
     const d = this.detail();
@@ -327,9 +361,13 @@ export class CheckInDetail implements OnInit {
   });
 
   ngOnInit(): void {
+    this.service.templates().subscribe((t) => this.templates.set(t));
     this.service.get(+this.id()).subscribe({
       next: (d) => {
         this.detail.set(d);
+        if (d.data.client) {
+          this.service.targets(d.data.client.id).subscribe((t) => this.suggestion.set(t.suggestion));
+        }
         // Default: compare with the earliest photos, i.e. progress since the start.
         const earliest = d.compare_with[d.compare_with.length - 1];
         this.compareId.set(earliest?.id ?? null);

@@ -97,7 +97,7 @@ type View = 'intake' | 'check-in' | 'delete-my-data';
               }
 
               @if (i.plan) {
-                <div class="block"><app-plan-card [plan]="i.plan" /></div>
+                <div class="block"><app-plan-card [plan]="i.plan" [token]="token()" /></div>
               }
               @if (i.nutrition) {
                 <div class="block"><app-nutrition-card [token]="token()" [week]="i.nutrition" [target]="i.plan?.target ?? null" /></div>

@@ -55,6 +55,10 @@ export const routes: Routes = [
         loadComponent: () => import('./inbox/check-in-detail').then((m) => m.CheckInDetail),
       },
       {
+        path: 'messages',
+        loadComponent: () => import('./messages/messages').then((m) => m.Messages),
+      },
+      {
         path: 'settings/check-in-form',
         loadComponent: () => import('./settings/check-in-form-editor').then((m) => m.CheckInFormEditor),
       },

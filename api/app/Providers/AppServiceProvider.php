@@ -7,6 +7,10 @@ use App\Models\Client;
 use App\Models\Coach;
 use App\Models\DeletionRequest;
 use App\Models\IntakeResponse;
+use App\Models\MessageTemplate;
+use App\Models\Report;
+use App\Models\ScheduledMessage;
+use App\Models\Suggestion;
 use App\Policies\CoachOwnedPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -47,7 +51,7 @@ class AppServiceProvider extends ServiceProvider
         );
 
         // Ownership checks for everything a coach owns (on top of the BelongsToCoach scope).
-        foreach ([Client::class, CheckIn::class, IntakeResponse::class, DeletionRequest::class] as $model) {
+        foreach ([Client::class, CheckIn::class, IntakeResponse::class, DeletionRequest::class, Suggestion::class, Report::class, MessageTemplate::class, ScheduledMessage::class] as $model) {
             Gate::policy($model, CoachOwnedPolicy::class);
         }
 

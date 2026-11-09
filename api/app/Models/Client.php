@@ -103,6 +103,16 @@ class Client extends Model
         return $this->hasMany(NutritionEntry::class);
     }
 
+    public function suggestions(): HasMany
+    {
+        return $this->hasMany(Suggestion::class);
+    }
+
+    public function reports(): HasMany
+    {
+        return $this->hasMany(Report::class);
+    }
+
     public function deletionRequests(): HasMany
     {
         return $this->hasMany(DeletionRequest::class);

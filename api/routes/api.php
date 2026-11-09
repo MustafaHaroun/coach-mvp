@@ -9,9 +9,12 @@ use App\Http\Controllers\Api\ClientPageController;
 use App\Http\Controllers\Api\CoachingSettingsController;
 use App\Http\Controllers\Api\DeletionRequestController;
 use App\Http\Controllers\Api\IntakeController;
+use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\NutritionController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\PublicLinkController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\TargetController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
@@ -53,6 +56,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('clients/{client}/check-ins', [CheckInController::class, 'sendNow']);
 
     Route::get('clients/{client}/nutrition', [NutritionController::class, 'show']);
+    Route::get('clients/{client}/targets', [TargetController::class, 'index']);
+    Route::post('clients/{client}/targets', [TargetController::class, 'store']);
+    Route::post('suggestions/{suggestion}/approve', [TargetController::class, 'approve']);
+    Route::get('clients/{client}/reports', [ReportController::class, 'index']);
+    Route::post('clients/{client}/reports', [ReportController::class, 'store']);
+    Route::get('reports/{report}', [ReportController::class, 'show']);
+    Route::get('reports/{report}/download', [ReportController::class, 'download']);
+    Route::post('reports/{report}/share', [ReportController::class, 'share']);
+    Route::post('reports/{report}/unshare', [ReportController::class, 'unshare']);
+    Route::delete('reports/{report}', [ReportController::class, 'destroy']);
+    Route::post('suggestions/{suggestion}/dismiss', [TargetController::class, 'dismiss']);
 
     Route::get('attention', [AttentionController::class, 'index']);
     Route::post('attention/{client}/handled', [AttentionController::class, 'handled']);
@@ -61,6 +75,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('check-ins/{checkIn}', [CheckInController::class, 'show']);
     Route::post('check-ins/{checkIn}/review', [CheckInController::class, 'review']);
     Route::post('check-ins/{checkIn}/resend', [CheckInController::class, 'resend']);
+
+    Route::get('message-templates', [MessageController::class, 'templates']);
+    Route::post('message-templates', [MessageController::class, 'storeTemplate']);
+    Route::put('message-templates/{template}', [MessageController::class, 'updateTemplate']);
+    Route::delete('message-templates/{template}', [MessageController::class, 'destroyTemplate']);
+    Route::get('scheduled-messages', [MessageController::class, 'scheduled']);
+    Route::post('scheduled-messages', [MessageController::class, 'schedule']);
+    Route::post('scheduled-messages/{message}/cancel', [MessageController::class, 'cancel']);
 
     Route::get('deletion-requests', [DeletionRequestController::class, 'index']);
     Route::post('deletion-requests/{deletionRequest}/dismiss', [DeletionRequestController::class, 'dismiss']);
@@ -77,6 +99,7 @@ Route::prefix('public/links/{token}')
     ->group(function () {
         Route::get('/', [PublicLinkController::class, 'show']);
         Route::get('nutrition', [PublicLinkController::class, 'nutritionWeek']);
+        Route::get('report', [PublicLinkController::class, 'downloadReport']);
 
         Route::middleware('throttle:public-write')->group(function () {
             Route::post('intake', [PublicLinkController::class, 'submitIntake']);
